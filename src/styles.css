@@ -1,0 +1,365 @@
+/* Lagoon Frenzy: Gone Fishing — Design Tokens & Accessible Game HUD Styles */
+:root {
+  --bg-deep: #041527;
+  --bg-lagoon: #0c4a73;
+  --wood-light: #d89b52;
+  --wood-mid: #aa6e2b;
+  --wood-dark: #7d4b14;
+  --wood-border: #4a2805;
+  --parchment-top: #fff9eb;
+  --parchment-bot: #f3dfb1;
+  --parchment-border: #8c5d25;
+  --ink-primary: #261403;
+  --ink-secondary: #5a340b;
+  --accent-gold: #fde047;
+  --accent-aqua: #7ce8ff;
+  --accent-emerald: #22c55e;
+  --accent-danger: #ef4444;
+  --focus-ring: #fde047;
+  --touch-min: 40px;
+  --radius-panel: 16px;
+  --radius-pill: 9999px;
+  --ease-ui: 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-touch-callout: none;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100dvh;
+  background: radial-gradient(circle at center, #0e4a7b 0%, var(--bg-deep) 100%);
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  overflow: hidden;
+  color: #ffffff;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overscroll-behavior: none;
+}
+
+/* Keep inputs selectable while keeping canvas/HUD crisp */
+button, canvas, .hud-surface {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+input, textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* High-contrast accessible focus ring (WCAG 2.2) */
+button:focus-visible,
+input:focus-visible,
+[tabindex]:focus-visible,
+label:has(input:focus-visible) {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Consistent SVG icon sizing */
+.ui-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+.ui-icon-lg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Wood & Parchment Surfaces */
+.wood-frame {
+  background: linear-gradient(180deg, var(--wood-light) 0%, var(--wood-mid) 48%, var(--wood-dark) 100%);
+  border: 2.5px solid var(--wood-border);
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.42), 0 6px 18px rgba(0, 0, 0, 0.62);
+}
+
+.wood-corner-arch {
+  background: linear-gradient(135deg, #d6984f 0%, #9e6322 55%, #6e400e 100%);
+  border: 3px solid var(--wood-border);
+  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.38), 0 6px 16px rgba(0, 0, 0, 0.68);
+}
+
+.parchment {
+  background: linear-gradient(180deg, var(--parchment-top) 0%, var(--parchment-bot) 100%);
+  border: 2px solid var(--parchment-border);
+  color: var(--ink-primary);
+  box-shadow: inset 0 0 10px rgba(140, 93, 37, 0.18);
+}
+
+/* Tactile Game Buttons — Stable Layout Bounds (No Layout-Shifting Jitter) */
+.glossy-blue-btn,
+.glossy-green-btn,
+.glossy-amber-btn,
+.glossy-red-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  transition: filter var(--ease-ui), box-shadow var(--ease-ui), opacity var(--ease-ui);
+  cursor: pointer;
+}
+
+.glossy-blue-btn {
+  background: linear-gradient(180deg, #5cc8ff 0%, #1682f0 48%, #0057d6 52%, #003a91 100%);
+  border: 2px solid #c88736;
+  box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.65), 0 3px 6px rgba(0, 0, 0, 0.5);
+  color: #fff8ba;
+}
+
+.glossy-green-btn {
+  background: linear-gradient(180deg, #98ec3b 0%, #48ae06 48%, #327a00 52%, #205200 100%);
+  border: 2px solid #c88736;
+  box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.65), 0 3px 6px rgba(0, 0, 0, 0.5);
+  color: #ffffff;
+}
+
+.glossy-amber-btn {
+  background: linear-gradient(180deg, #ffe066 0%, #f59f00 48%, #d97706 52%, #92400e 100%);
+  border: 2px solid #5a330a;
+  box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.65), 0 3px 6px rgba(0, 0, 0, 0.5);
+  color: #ffffff;
+}
+
+.glossy-red-btn {
+  background: linear-gradient(180deg, #fca5a5 0%, #ef4444 48%, #dc2626 52%, #991b1b 100%);
+  border: 2px solid #5a330a;
+  box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.55), 0 3px 6px rgba(0, 0, 0, 0.5);
+  color: #ffffff;
+}
+
+.glossy-blue-btn:hover:not(:disabled),
+.glossy-green-btn:hover:not(:disabled),
+.glossy-amber-btn:hover:not(:disabled),
+.glossy-red-btn:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+.glossy-blue-btn:active:not(:disabled),
+.glossy-green-btn:active:not(:disabled),
+.glossy-amber-btn:active:not(:disabled),
+.glossy-red-btn:active:not(:disabled) {
+  filter: brightness(0.95);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.glossy-blue-btn:disabled,
+.glossy-green-btn:disabled,
+.glossy-amber-btn:disabled,
+.glossy-red-btn:disabled {
+  filter: grayscale(0.85);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Circular Animal Buy Medallions */
+.medallion-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  position: relative;
+  background: transparent;
+  border: none;
+  padding: 0;
+  transition: filter var(--ease-ui), opacity var(--ease-ui);
+}
+
+.medallion-wrap:hover:not(.disabled) {
+  filter: brightness(1.1);
+}
+
+.medallion-wrap:active:not(.disabled) .medallion-circle {
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.medallion-wrap.disabled {
+  filter: grayscale(0.85);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.medallion-circle {
+  width: 50px;
+  height: 50px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #7ce8ff 0%, #1692d9 58%, #07477a 100%);
+  border: 3px solid #d7dee8;
+  outline: 2px solid #6b4012;
+  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.72), 0 4px 8px rgba(0, 0, 0, 0.58);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.medallion-hotkey {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  z-index: 3;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #1e293b;
+  border: 1.5px solid #fde047;
+  color: #fde047;
+  font-size: 9px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.medallion-ribbon {
+  margin-top: -7px;
+  z-index: 2;
+  background: linear-gradient(180deg, #ffdf73 0%, #d99126 50%, #9c5b0c 100%);
+  border: 1.5px solid #4a2805;
+  border-radius: 9999px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+/* Frenzy Gauge Fill Inside Button */
+.frenzy-btn {
+  position: relative;
+  overflow: hidden;
+  min-width: 108px;
+}
+
+.frenzy-fill-bar {
+  position: absolute;
+  inset: 0;
+  width: 0%;
+  background: linear-gradient(90deg, rgba(254, 240, 138, 0.38), rgba(250, 204, 21, 0.55));
+  pointer-events: none;
+  transition: width 180ms ease-out;
+}
+
+.frenzy-btn > span,
+.frenzy-btn > svg {
+  position: relative;
+  z-index: 1;
+}
+
+/* Coin Counter Box */
+.coin-counter-box {
+  background: linear-gradient(180deg, #09458a 0%, #0d62b8 50%, #063166 100%);
+  border: 2.5px solid #c88736;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.7), 0 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+/* Original Open-Source 3D Game Crest */
+.title-logo-aqua {
+  background: linear-gradient(180deg, #ffffff 0%, #7ce8ff 45%, #0284c7 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 3px 0 #052e52) drop-shadow(0 5px 8px rgba(0, 0, 0, 0.75));
+}
+
+.title-logo-gold {
+  background: linear-gradient(180deg, #fff9c2 0%, #facc15 48%, #ca8a04 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 0 #451a03) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.8));
+}
+
+@keyframes pulseFrenzy {
+  0%, 100% { box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.7), 0 0 0 0 rgba(253, 224, 71, 0.75); }
+  50% { box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.9), 0 0 14px 4px rgba(253, 224, 71, 0.9); }
+}
+
+.frenzy-ready-glow {
+  animation: pulseFrenzy 1.15s infinite ease-in-out;
+}
+
+/* Modal Scrim & Safe-Area Compliance */
+#pondTopHud {
+  padding-top: max(6px, env(safe-area-inset-top));
+  padding-left: max(6px, env(safe-area-inset-left));
+  padding-right: max(6px, env(safe-area-inset-right));
+}
+
+#pondBottomHud {
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+  padding-left: max(6px, env(safe-area-inset-left));
+  padding-right: max(6px, env(safe-area-inset-right));
+}
+
+canvas {
+  display: block;
+  touch-action: none;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #a86c29;
+  border-radius: 3px;
+}
+
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .frenzy-ready-glow {
+    animation: none;
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Tablet & Mobile Responsive Layout */
+@media (max-width: 1024px) {
+  .medallion-circle {
+    width: 44px;
+    height: 44px;
+  }
+  .medallion-ribbon {
+    font-size: 10px;
+    padding: 1px 6px;
+  }
+  .medallion-hotkey {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .medallion-circle {
+    width: 40px;
+    height: 40px;
+  }
+  .medallion-ribbon {
+    font-size: 9.5px;
+    padding: 0.5px 5px;
+  }
+  .hud-icon-btn {
+    min-width: 36px;
+    min-height: 36px;
+  }
+}
