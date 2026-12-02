@@ -1,0 +1,19 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Dependencies & local tooling
+node_modules/
+.vercel/
+.cache/
+
+# Logs & temp files
+*.log
+npm-debug.log*
+*.tmp
+*.bak
+*.swp
+*~
+coverage/
