@@ -1,6 +1,6 @@
 # Lagoon Frenzy: Gone Fishing
 
-A Clean-Room, Zero-Database 2000s Aquatic Tycoon Engine in Pure HTML5 Canvas & Web Audio.
+An open-source, zero-database 2000s-style aquatic time-management & tycoon game in pure HTML5 Canvas & Web Audio.
 
 <div align="center">
 
@@ -8,18 +8,54 @@ A Clean-Room, Zero-Database 2000s Aquatic Tycoon Engine in Pure HTML5 Canvas & W
 
 </div>
 
-## Executive Summary
+## Gameplay & Mechanics
 
-Lagoon Frenzy: Gone Fishing is a standalone, client-side reconstruction of the classic late-2000s casual aquatic tycoon genre. Designed as a zero-dependency web application, it executes deterministic time-management simulation loops, sprite rendering, procedural lighting, and synthesized audio entirely inside the browser main thread without requiring external runtime engines, bundling pipelines, or persistent backend databases.
+- **36-Island Campaign (6 Acts) + Endless Sandbox**: Progress across *Salmon Cove*, *Pearl Reefs*, *Grizzly Atolls*, *Royal Masters*, *Sunken Atlantis*, and *Poseidon's Odyssey* with live Gold/Silver/Bronze medal pace tracking.
+- **Fair Bear Telegraphing & Grace Window**: Incoming Grizzly Bears display a 2.2-second red splash radar warning before landing, followed by a 1.0-second grace period so you can react and cage them.
+- **Coast Guard Soft-Lock Rescue**: If all producers are lost with an empty warehouse, no active drops or busy factories, and under `$100` coins, an automatic rescue care package (`+$120` + 1 Salmon) keeps your run recoverable.
+- **2x Golden Fever Frenzy & Combos**: Collecting drops and caging bears charges the Frenzy meter (`0%–100%`) and builds combo streaks with escalating pentatonic chimes. Activating Frenzy doubles fish drop speed and awards `+$25` per pickup for 12 seconds.
+- **7 Multi-Stage Shore Factories**: Built factories highlight with a pulsing green `▶ READY` halo whenever required ingredients are in your Pier Warehouse.
+- **Lv.1–5 Fleet Upgrades**: Upgrade the Speedboat (faster market trips + up to `+50%` VIP sale bonus), Cargo Helicopter (faster imports + up to `-25%` bulk discount), Pier Warehouse (up to `110` slots), and Pellet Feeder.
+- **Game Feel & Accessibility**: Trauma-based screen shake (disabled under `prefers-reduced-motion`), particle bursts, `1x / 1.5x / 2x` speed toggle, separate SFX/BGM/volume mixer, WCAG `focus-visible` outlines, and iOS/iPad safe-area padding.
 
-## Architecture
+## Controls
 
-- Pure HTML5 Canvas 2D Pipeline with procedural water caustics and sunbeams.
-- Deterministic 60 FPS tick loop with clamped delta-time integration.
-- Web Audio API synthesizer for procedural audio effects.
-- 100% Client-Side LocalStorage persistence for mid-level session checkpoints.
-- Touch-swipe drop collection and bear caging optimized for mobile and iPad.
+| Platform | Input | Action |
+| :--- | :--- | :--- |
+| **Mobile / iPad** | Tap Pond / Swipe Pond | Scatter pellets (`$5`) / Swipe-to-collect drops & swipe-to-cage bears |
+| **Desktop** | `1`–`6` | Spawn Salmon, Sturgeon, Pearl Clam, Guard Shark, Seahorse, Dolphin |
+| **Desktop** | `Space` / `M` / `F` | Scatter Pellets / Toss Mackerel (`$60`) / Activate Golden Fever Frenzy |
+| **Desktop** | `B` / `H` | Open Speedboat Market / Open Helicopter Import Dock |
+| **Desktop** | `P` / `R` / `S` / `Esc` | Pause / Restart Island / Quick-Save / Close Modal or Pause |
 
-## License
+## Architecture (Zero-Build, Zero-Database)
 
-Distributed under the open-source MIT License. Refer to LICENSE for full terms.
+```text
+├── index.html          # Semantic shell, SVG icon sprite sheet, HUD & modals
+├── src/
+│   ├── styles.css      # Design tokens, responsive HUD, safe-area & a11y rules
+│   ├── data.js         # Animals, items, 7 factories, 5-tier upgrades, 36 levels
+│   ├── audio.js        # Procedural Web Audio synthesizer (separate SFX & BGM buses)
+│   └── game.js         # Simulation loop, 2D Canvas renderer, touch/keyboard input
+├── assets/             # Original 2.5D sprites & painted tropical backdrops
+├── demo/preview.gif    # Gameplay preview
+├── tests/smoke.mjs     # Deterministic Node integrity & DOM-wiring smoke suite
+├── vercel.json         # Static hosting cache & security headers
+└── package.json        # Dev server & test scripts
+```
+
+All career progress, audio settings, and live mid-level checkpoints (auto-saved every `3.5s`) are stored strictly in client-side `localStorage`, with portable Base64 cross-device save codes and `.json` backup export/import.
+
+## Local Development & Verification
+
+```bash
+# Run syntax checks and the deterministic smoke test suite
+npm test
+
+# Serve locally on http://localhost:3000
+npm start
+```
+
+## Contributing & License
+
+Contributions are welcome — see [CONTRIBUTING.md](./CONTRIBUTING.md) and [AGENTS.md](./AGENTS.md). Distributed under the [MIT License](./LICENSE).
