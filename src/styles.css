@@ -47,6 +47,10 @@ button, canvas, .hud-surface {
   -webkit-user-select: none;
 }
 
+button, [role="button"], input, label {
+  touch-action: manipulation;
+}
+
 input, textarea {
   user-select: text;
   -webkit-user-select: text;
@@ -71,6 +75,11 @@ label:has(input:focus-visible) {
   stroke-linecap: round;
   stroke-linejoin: round;
   fill: none;
+}
+
+.hud-icon-btn {
+  min-width: 32px;
+  min-height: 32px;
 }
 
 .ui-icon-lg {
