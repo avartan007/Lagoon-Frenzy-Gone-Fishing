@@ -144,4 +144,19 @@ test('relative file links in README.md resolve on disk', () => {
   }
 });
 
+test('UI/UX accessibility invariants in index.html and src/styles.css', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'src', 'styles.css'), 'utf8');
+  assert.ok(css.includes('touch-action: manipulation'), 'Missing touch-action: manipulation in src/styles.css');
+  assert.ok(css.includes('prefers-reduced-motion: reduce'), 'Missing prefers-reduced-motion media query in src/styles.css');
+  assert.ok(css.includes('env(safe-area-inset-top)'), 'Missing safe-area-inset-top in src/styles.css');
+  assert.ok(/role=["']dialog["']/.test(html) && /aria-modal=["']true["']/.test(html), 'Missing dialog ARIA attributes on modalOverlay');
+  assert.ok(/role=["']tab["']/.test(html) && /aria-selected=["']true["']/.test(html), 'Missing tab ARIA attributes on mapActFilterBar');
+  assert.ok(/aria-pressed=["']false["']/.test(html), 'Missing aria-pressed on toggle buttons');
+  const iconSvgs = [...html.matchAll(/<svg[^>]*class="ui-icon"[^>]*>/g)];
+  assert.ok(iconSvgs.length > 0, 'Expected .ui-icon SVG elements in index.html');
+  for (const tag of iconSvgs) {
+    assert.ok(/width="\d+"/.test(tag[0]) && /height="\d+"/.test(tag[0]), `SVG missing explicit width/height: ${tag[0]}`);
+  }
+});
+
 console.log(`\nSmoke suite finished: ${passed} checks passed.`);
