@@ -126,9 +126,9 @@
               <button id="btnPelletWell" type="button" class="glossy-green-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold flex items-center gap-1 shadow-md whitespace-nowrap" title="Scatter Fish Pellets ($5) [Space]">
                 <span>Feed ($5)</span>
               </button>
-              <button id="btnTriggerFrenzy" type="button" class="relative overflow-hidden glossy-amber-btn px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-extrabold flex items-center gap-1 shadow-md whitespace-nowrap" title="Activate 2x Golden Fever Frenzy when charged [F]">
+              <button id="btnTriggerFrenzy" type="button" class="frenzy-btn glossy-amber-btn px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-extrabold flex items-center gap-1 shadow-md whitespace-nowrap" title="Activate 2x Golden Fever Frenzy when charged [F]">
                 <span id="frenzyFillBar" class="frenzy-fill-bar" style="width: 50%;" aria-hidden="true"></span>
-                <svg class="ui-icon relative z-10" aria-hidden="true"><use href="#ico-bolt" /></svg>
+                <svg width="15" height="15" class="ui-icon relative z-10" aria-hidden="true"><use href="#ico-bolt" /></svg>
                 <span id="frenzyBtnLabel" class="relative z-10">Frenzy 50%</span>
               </button>
             </div>
@@ -152,34 +152,34 @@
 
           <div class="relative h-9 sm:h-11 px-1.5 sm:px-2 rounded-xl border-2 border-[#5a330a] bg-cover bg-center flex items-center gap-1 sm:gap-1.5 overflow-hidden" style="background-image: linear-gradient(90deg, rgba(4,34,66,0.35) 0%, rgba(4,34,66,0.65) 100%), url('assets/hud_vista.jpg');">
             <button id="btnSpeedToggle" type="button" class="glossy-amber-btn px-2 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Cycle Simulation Speed (1x / 1.5x / 2x)" aria-label="Cycle game speed">
-              <svg class="ui-icon" aria-hidden="true"><use href="#ico-fast" /></svg>
+              <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-fast" /></svg>
               <span id="speedLabel">1x</span>
             </button>
-            <button id="btnAudioToggle" type="button" class="glossy-blue-btn w-7 h-7 rounded-lg text-xs font-bold flex items-center justify-center" title="Mute or Unmute Audio" aria-label="Toggle audio">
-              <svg id="audioToggleIcon" class="ui-icon" aria-hidden="true"><use href="#ico-volume" /></svg>
+            <button id="btnAudioToggle" type="button" aria-pressed="false" class="hud-icon-btn glossy-blue-btn w-8 h-8 rounded-lg text-xs font-bold flex items-center justify-center" title="Mute or Unmute Audio" aria-label="Toggle audio">
+              <svg id="audioToggleIcon" width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-volume" /></svg>
             </button>
             <button id="btnAmbienceToggle" type="button" class="glossy-amber-btn px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Cycle Lagoon Lighting (Day / Sunset / Night)" aria-label="Cycle lagoon time of day">
-              <svg class="ui-icon" aria-hidden="true"><use href="#ico-sun" /></svg>
+              <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-sun" /></svg>
               <span id="ambienceLabel">Day</span>
             </button>
             <button id="btnQuickSavePond" type="button" class="glossy-green-btn px-2 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Save Checkpoint & Open Save Manager [S]" aria-label="Save game">
-              <svg class="ui-icon" aria-hidden="true"><use href="#ico-save" /></svg>
+              <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-save" /></svg>
               <span class="hidden sm:inline">Save</span>
             </button>
             <button id="btnHudUpgrades" type="button" class="glossy-green-btn px-2 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Open Harbor Equipment Upgrades" aria-label="Open upgrades">
-              <svg class="ui-icon" aria-hidden="true"><use href="#ico-wrench" /></svg>
+              <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-wrench" /></svg>
               <span class="hidden md:inline">Upgrades</span>
             </button>
             <button id="btnOpenGuide" type="button" class="glossy-blue-btn px-2 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Aquatic Almanac, Factory Recipes & Hotkeys" aria-label="Open guide">
-              <svg class="ui-icon" aria-hidden="true"><use href="#ico-book" /></svg>
+              <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-book" /></svg>
               <span class="hidden md:inline">Guide</span>
             </button>
             <button id="btnBackToMap" type="button" class="glossy-amber-btn px-2 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Auto-Save & Return to Island Career Map" aria-label="Return to career map">
-              <svg class="ui-icon" aria-hidden="true"><use href="#ico-map" /></svg>
+              <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-map" /></svg>
               <span class="hidden sm:inline">Map</span>
             </button>
-            <button id="btnFullscreenToggle" type="button" class="glossy-blue-btn w-7 h-7 rounded-lg text-xs font-extrabold flex items-center justify-center" title="Toggle Fullscreen Mode" aria-label="Toggle fullscreen">
-              <svg class="ui-icon" aria-hidden="true"><use href="#ico-expand" /></svg>
+            <button id="btnFullscreenToggle" type="button" class="hud-icon-btn glossy-blue-btn w-8 h-8 rounded-lg text-xs font-extrabold flex items-center justify-center" title="Toggle Fullscreen Mode" aria-label="Toggle fullscreen">
+              <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-expand" /></svg>
             </button>
           </div>
         </div>
@@ -191,16 +191,16 @@
         <!-- Bottom-Left: Menu, Pause, Restart & Auto-Save Status -->
         <div class="pointer-events-auto wood-corner-arch rounded-tr-3xl rounded-tl-xl rounded-bl-xl px-2.5 sm:px-3 py-2 flex flex-col items-center gap-1 min-w-[96px] sm:min-w-[116px]">
           <button id="btnPondMenu" type="button" class="glossy-blue-btn w-full px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1">
-            <svg class="ui-icon" aria-hidden="true"><use href="#ico-menu" /></svg>
+            <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-menu" /></svg>
             <span>Menu</span>
           </button>
           <div class="flex items-center gap-1 w-full">
-            <button id="btnPauseGame" type="button" class="flex-1 px-2 py-0.5 rounded-full bg-[#4a2805] border border-[#c88736] text-[10px] sm:text-[11px] font-bold text-[#ffebb3] hover:brightness-110 flex items-center justify-center gap-1" title="Pause or Resume [P]">
-              <svg id="pauseBtnIcon" class="ui-icon" aria-hidden="true"><use href="#ico-pause" /></svg>
+            <button id="btnPauseGame" type="button" aria-pressed="false" class="flex-1 px-2 py-0.5 rounded-full bg-[#4a2805] border border-[#c88736] text-[10px] sm:text-[11px] font-bold text-[#ffebb3] hover:brightness-110 flex items-center justify-center gap-1" title="Pause or Resume [P]">
+              <svg id="pauseBtnIcon" width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-pause" /></svg>
               <span id="pauseBtnText">Pause</span>
             </button>
-            <button id="btnRestartLevel" type="button" class="px-1.5 py-0.5 rounded-full bg-[#4a2805] border border-[#c88736] text-[#ffebb3] hover:brightness-110 flex items-center justify-center" title="Restart Island [R]" aria-label="Restart island">
-              <svg class="ui-icon" aria-hidden="true"><use href="#ico-rotate" /></svg>
+            <button id="btnRestartLevel" type="button" class="hud-icon-btn px-2 py-0.5 rounded-full bg-[#4a2805] border border-[#c88736] text-[#ffebb3] hover:brightness-110 flex items-center justify-center" title="Restart Island [R]" aria-label="Restart island">
+              <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-rotate" /></svg>
             </button>
           </div>
           <span id="hudAutoSaveBadge" class="text-[9px] sm:text-[10px] font-extrabold text-[#bbf7d0] tracking-tight whitespace-nowrap">
@@ -289,7 +289,7 @@
 
           <div class="flex items-center justify-between gap-1.5 px-2 py-0.5 sm:py-1 rounded-xl bg-[#3d2105] border-2 border-[#a86c29]">
             <div class="flex items-center gap-1">
-              <svg class="ui-icon text-amber-300" aria-hidden="true"><use href="#ico-clock" /></svg>
+              <svg width="15" height="15" class="ui-icon text-amber-300" aria-hidden="true"><use href="#ico-clock" /></svg>
               <span id="hudTimer" class="text-xs sm:text-base font-extrabold text-white tracking-tight tabular-nums">00:00</span>
             </div>
             <div id="hudPaceBadge" class="px-1.5 sm:px-2 py-0.5 rounded-md border border-[#fde047] text-[10px] sm:text-[11px] font-extrabold text-white flex items-center gap-1" style="background: linear-gradient(180deg, #f59f00, #b45309);" title="Current Medal Pace & Gold Target">
@@ -338,17 +338,17 @@
           </div>
 
           <button id="btnContinueSaved" type="button" class="glossy-green-btn w-full py-2.5 px-4 rounded-full text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 shadow-xl">
-            <svg class="ui-icon" aria-hidden="true"><use href="#ico-play" /></svg>
+            <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-play" /></svg>
             <span id="continueSavedLabel">Continue Career (Island 1 / 36)</span>
           </button>
 
           <div class="grid grid-cols-2 gap-2.5 w-full">
             <button id="btnStartCareer" type="button" class="glossy-green-btn py-2 px-4 rounded-full text-sm sm:text-base font-extrabold flex items-center justify-center gap-1.5">
-              <svg class="ui-icon" aria-hidden="true"><use href="#ico-map" /></svg>
+              <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-map" /></svg>
               <span>Career Map</span>
             </button>
             <button id="btnStartEndless" type="button" class="glossy-amber-btn py-2 px-4 rounded-full text-sm sm:text-base font-extrabold flex items-center justify-center gap-1.5">
-              <svg class="ui-icon" aria-hidden="true"><use href="#ico-bolt" /></svg>
+              <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-bolt" /></svg>
               <span>Endless Pond</span>
             </button>
           </div>
@@ -356,23 +356,23 @@
 
         <nav aria-label="Main menu" class="grid grid-cols-2 sm:grid-cols-5 gap-2 w-full max-w-3xl mb-1 shrink-0">
           <button id="btnMenuSaveLoad" type="button" class="glossy-amber-btn py-2 px-3 rounded-full text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5">
-            <svg class="ui-icon" aria-hidden="true"><use href="#ico-save" /></svg>
+            <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-save" /></svg>
             <span>Save &amp; Load</span>
           </button>
           <button id="btnMenuOptions" type="button" class="glossy-blue-btn py-2 px-3 rounded-full text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5">
-            <svg class="ui-icon" aria-hidden="true"><use href="#ico-settings" /></svg>
+            <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-settings" /></svg>
             <span>Options</span>
           </button>
           <button id="btnMenuAwards" type="button" class="glossy-blue-btn py-2 px-3 rounded-full text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5">
-            <svg class="ui-icon" aria-hidden="true"><use href="#ico-trophy" /></svg>
+            <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-trophy" /></svg>
             <span>Awards</span>
           </button>
           <button id="btnMenuCredits" type="button" class="glossy-blue-btn py-2 px-3 rounded-full text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5">
-            <svg class="ui-icon" aria-hidden="true"><use href="#ico-book" /></svg>
+            <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-book" /></svg>
             <span>Almanac</span>
           </button>
           <button id="btnMenuQuickPlay" type="button" class="glossy-blue-btn py-2 px-3 rounded-full text-xs sm:text-sm font-extrabold col-span-2 sm:col-span-1 flex items-center justify-center gap-1.5">
-            <svg class="ui-icon" aria-hidden="true"><use href="#ico-play" /></svg>
+            <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-play" /></svg>
             <span>Quick Play</span>
           </button>
         </nav>
@@ -395,7 +395,7 @@
               </div>
               <button id="btnMapContinueSaved" type="button" class="glossy-green-btn px-3 py-1.5 rounded-full text-xs sm:text-sm font-extrabold">Play Island 1</button>
               <button id="btnMapSaveManager" type="button" class="glossy-blue-btn px-3 py-1.5 rounded-full text-xs sm:text-sm font-extrabold flex items-center gap-1">
-                <svg class="ui-icon" aria-hidden="true"><use href="#ico-save" /></svg>
+                <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-save" /></svg>
                 <span>Save &amp; Load</span>
               </button>
               <button id="btnMapEndless" type="button" class="glossy-amber-btn px-3 py-1.5 rounded-full text-xs sm:text-sm font-extrabold">Endless Mode</button>
@@ -403,13 +403,13 @@
           </div>
 
           <div id="mapActFilterBar" class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#7a4b1a]" role="tablist" aria-label="Filter islands by act">
-            <button type="button" data-act-filter="all" class="glossy-amber-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold">All 36 Islands</button>
-            <button type="button" data-act-filter="1" class="glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold">Act I: Salmon Cove (1–6)</button>
-            <button type="button" data-act-filter="2" class="glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold">Act II: Pearl Reefs (7–12)</button>
-            <button type="button" data-act-filter="3" class="glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold">Act III: Grizzly Atolls (13–18)</button>
-            <button type="button" data-act-filter="4" class="glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold">Act IV: Royal Masters (19–24)</button>
-            <button type="button" data-act-filter="5" class="glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold">Act V: Sunken Atlantis (25–30)</button>
-            <button type="button" data-act-filter="6" class="glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold">Act VI: Poseidon's Odyssey (31–36)</button>
+            <button type="button" role="tab" aria-selected="true" data-act-filter="all" class="glossy-amber-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold">All 36 Islands</button>
+            <button type="button" role="tab" aria-selected="false" data-act-filter="1" class="glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold">Act I: Salmon Cove (1–6)</button>
+            <button type="button" role="tab" aria-selected="false" data-act-filter="2" class="glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold">Act II: Pearl Reefs (7–12)</button>
+            <button type="button" role="tab" aria-selected="false" data-act-filter="3" class="glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold">Act III: Grizzly Atolls (13–18)</button>
+            <button type="button" role="tab" aria-selected="false" data-act-filter="4" class="glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold">Act IV: Royal Masters (19–24)</button>
+            <button type="button" role="tab" aria-selected="false" data-act-filter="5" class="glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold">Act V: Sunken Atlantis (25–30)</button>
+            <button type="button" role="tab" aria-selected="false" data-act-filter="6" class="glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold">Act VI: Poseidon's Odyssey (31–36)</button>
           </div>
         </div>
 
@@ -418,7 +418,7 @@
 
         <div class="flex items-center justify-between gap-2">
           <button id="btnMapShop" type="button" class="glossy-blue-btn px-4 sm:px-6 py-2 sm:py-2.5 rounded-full text-sm sm:text-lg font-extrabold flex items-center gap-2">
-            <svg class="ui-icon" aria-hidden="true"><use href="#ico-wrench" /></svg>
+            <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-wrench" /></svg>
             <span>Upgrade Shop</span>
           </button>
           <div class="hidden lg:flex items-center gap-3 bg-[#2b1704]/90 border-2 border-[#c88736] px-4 py-1.5 rounded-full text-xs font-semibold text-[#ffebb3]">
@@ -429,7 +429,7 @@
             <span>100% Client-Side Save</span>
           </div>
           <button id="btnMapToTitle" type="button" class="glossy-blue-btn px-4 sm:px-6 py-2 sm:py-2.5 rounded-full text-sm sm:text-lg font-extrabold flex items-center gap-1.5">
-            <svg class="ui-icon" aria-hidden="true"><use href="#ico-home" /></svg>
+            <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-home" /></svg>
             <span>Main Menu</span>
           </button>
         </div>
@@ -441,7 +441,7 @@
           <div class="flex items-center justify-between px-4 py-2.5 sm:py-3 bg-[#5c340b] border-b-2 border-[#3a1f04]">
             <h3 id="modalTitle" class="text-base sm:text-xl font-extrabold text-[#fff3a1]">Modal Title</h3>
             <button id="btnCloseModal" type="button" class="glossy-blue-btn px-3 py-1 rounded-lg text-xs sm:text-sm font-extrabold flex items-center gap-1" aria-label="Close modal">
-              <svg class="ui-icon" aria-hidden="true"><use href="#ico-close" /></svg>
+              <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-close" /></svg>
               <span>Close</span>
             </button>
           </div>

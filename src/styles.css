@@ -309,6 +309,14 @@ label:has(input:focus-visible) {
   padding-right: max(6px, env(safe-area-inset-right));
 }
 
+#screenTitle,
+#screenMap {
+  padding-top: max(12px, env(safe-area-inset-top));
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  padding-left: max(12px, env(safe-area-inset-left));
+  padding-right: max(12px, env(safe-area-inset-right));
+}
+
 canvas {
   display: block;
   touch-action: none;
@@ -349,6 +357,13 @@ canvas {
   }
 }
 
+@media (pointer: coarse), (max-width: 767px) {
+  .hud-icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 767px) {
   .medallion-circle {
     width: 40px;
@@ -357,9 +372,5 @@ canvas {
   .medallion-ribbon {
     font-size: 9.5px;
     padding: 0.5px 5px;
-  }
-  .hud-icon-btn {
-    min-width: 36px;
-    min-height: 36px;
   }
 }

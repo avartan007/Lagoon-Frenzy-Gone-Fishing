@@ -2171,14 +2171,18 @@
   }
 
   function updatePauseButtonUI() {
+    const btn = document.getElementById('btnPauseGame');
     const txt = document.getElementById('pauseBtnText');
     const icon = document.getElementById('pauseBtnIcon');
+    if (btn) btn.setAttribute('aria-pressed', gameState.paused ? 'true' : 'false');
     if (txt) txt.textContent = gameState.paused ? 'Resume' : 'Pause';
     if (icon) icon.innerHTML = gameState.paused ? '<use href="#ico-play"/>' : '<use href="#ico-pause"/>';
   }
 
   function updateAudioButtonUI() {
+    const btn = document.getElementById('btnAudioToggle');
     const icon = document.getElementById('audioToggleIcon');
+    if (btn) btn.setAttribute('aria-pressed', sfx.isMuted() ? 'true' : 'false');
     if (icon) icon.innerHTML = sfx.isMuted() ? '<use href="#ico-mute"/>' : '<use href="#ico-volume"/>';
   }
 
@@ -2187,7 +2191,12 @@
     return !document.getElementById('modalOverlay').classList.contains('hidden');
   }
 
+  let lastFocusedBeforeModal = null;
+
   function showModal(title, htmlContent) {
+    if (!isModalOpen()) {
+      lastFocusedBeforeModal = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
     gameState.paused = true;
     document.getElementById('modalTitle').textContent = title;
     document.getElementById('modalBody').innerHTML = htmlContent;
@@ -2203,6 +2212,10 @@
     }
     updatePauseButtonUI();
     updatePondHud();
+    if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
+      lastFocusedBeforeModal.focus();
+      lastFocusedBeforeModal = null;
+    }
   }
 
   function openBoatMarketModal() {
@@ -2993,6 +3006,23 @@
 
     // Complete Desktop Keyboard Shortcuts
     window.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab' && isModalOpen()) {
+        const overlay = document.getElementById('modalOverlay');
+        const focusables = [...overlay.querySelectorAll('button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((el) => el.offsetParent !== null);
+        if (focusables.length > 0) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
+
       if (e.key === 'Escape') {
         if (isModalOpen() && !gameState.levelCompleteTriggered) {
           closeModal();
@@ -3041,6 +3071,14 @@
     const nameInput = document.getElementById('playerNameInput');
     const nameDisplay = document.getElementById('playerNameDisplay');
     const btnChangePlayer = document.getElementById('btnChangePlayer');
+    const commitPlayerName = () => {
+      const val = nameInput.value.trim();
+      if (val) profile.playerName = val;
+      nameInput.classList.add('hidden');
+      nameDisplay.classList.remove('hidden');
+      btnChangePlayer.textContent = 'Change Player Name';
+      saveProfile();
+    };
     btnChangePlayer.addEventListener('click', () => {
       if (nameInput.classList.contains('hidden')) {
         nameInput.value = profile.playerName;
@@ -3049,12 +3087,21 @@
         nameInput.focus();
         btnChangePlayer.textContent = 'Save Angler Name';
       } else {
-        const val = nameInput.value.trim();
-        if (val) profile.playerName = val;
+        commitPlayerName();
+      }
+    });
+    nameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        if (e.isComposing || e.keyCode === 229) return;
+        commitPlayerName();
+        btnChangePlayer.focus();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
         nameInput.classList.add('hidden');
         nameDisplay.classList.remove('hidden');
         btnChangePlayer.textContent = 'Change Player Name';
-        saveProfile();
+        btnChangePlayer.focus();
       }
     });
 
@@ -3077,7 +3124,9 @@
       btn.addEventListener('click', () => {
         selectedMapActFilter = btn.dataset.actFilter;
         document.querySelectorAll('#mapActFilterBar button').forEach((b) => {
-          b.className = (b.dataset.actFilter === selectedMapActFilter)
+          const active = b.dataset.actFilter === selectedMapActFilter;
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+          b.className = active
             ? 'glossy-amber-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold'
             : 'glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold';
         });
