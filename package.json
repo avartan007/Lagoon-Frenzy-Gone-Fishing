@@ -4,6 +4,9 @@
   "description": "Open-source, zero-database 2000s-style aquatic time-management & tycoon game in pure HTML5 Canvas and Web Audio.",
   "private": false,
   "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/avartan007/Lagoon-Frenzy-Gone-Fishing.git"
