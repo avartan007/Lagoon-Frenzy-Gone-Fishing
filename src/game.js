@@ -15,6 +15,7 @@
   } = window.LagoonData;
 
   const { SoundEngine } = window.LagoonAudio;
+  const BackdropRenderer = window.LagoonWebGL ? window.LagoonWebGL.BackdropRenderer : null;
 
   // --- 0. PRELOAD ILLUSTRATED 2.5D SPRITES & BACKDROP ---
   const SPRITES = {};
@@ -39,6 +40,9 @@
   let selectedMapActFilter = 'all';
 
   const sfx = new SoundEngine();
+  let backdrop = null;
+  const coinAnimProxy = { value: -1 };
+  let lastComboShown = 0;
 
   function loadProfile() {
     try {
@@ -51,6 +55,7 @@
         }
         profile.upgrades = Object.assign({}, DEFAULT_PROFILE.upgrades, parsed.upgrades || {});
         profile.audio = Object.assign({}, DEFAULT_PROFILE.audio, parsed.audio || {});
+        profile.graphics = Object.assign({}, DEFAULT_PROFILE.graphics, parsed.graphics || {});
         profile.awards = Object.assign({}, parsed.awards || {});
         profile.levelMedals = Object.assign({}, parsed.levelMedals || {});
       }
@@ -87,6 +92,7 @@
     comboCount: 0,
     comboTimer: 0,
     shakeTrauma: 0,
+    hitStopTimer: 0,
     rescueCooldown: 0,
     animals: [],
     foods: [],
@@ -140,17 +146,41 @@
     gameState.ripples.push({ x, y, r: 4, maxR, color, alpha: 0.85 });
   }
 
+  function triggerHitStop(sec = 0.04) {
+    if (prefersReducedMotion()) return;
+    gameState.hitStopTimer = Math.max(gameState.hitStopTimer, sec);
+  }
+
   function showToast(msg) {
     const banner = document.getElementById('toastBanner');
     if (!banner) return;
     banner.textContent = msg;
-    banner.classList.remove('opacity-0', '-translate-y-2');
-    banner.classList.add('opacity-100', 'translate-y-0');
     clearTimeout(banner._hideTimer);
-    banner._hideTimer = setTimeout(() => {
-      banner.classList.remove('opacity-100', 'translate-y-0');
-      banner.classList.add('opacity-0', '-translate-y-2');
-    }, 2600);
+    if (window.gsap && !prefersReducedMotion()) {
+      window.gsap.killTweensOf(banner);
+      banner.classList.remove('opacity-0', '-translate-y-2');
+      window.gsap.fromTo(
+        banner,
+        { opacity: 0, y: -12, scale: 0.96 },
+        { opacity: 1, y: 0, scale: 1, duration: 0.24, ease: 'back.out(1.7)' }
+      );
+      banner._hideTimer = setTimeout(() => {
+        window.gsap.to(banner, {
+          opacity: 0,
+          y: -8,
+          duration: 0.26,
+          ease: 'power2.in',
+          onComplete: () => banner.classList.add('opacity-0', '-translate-y-2')
+        });
+      }, 2500);
+    } else {
+      banner.classList.remove('opacity-0', '-translate-y-2');
+      banner.classList.add('opacity-100', 'translate-y-0');
+      banner._hideTimer = setTimeout(() => {
+        banner.classList.remove('opacity-100', 'translate-y-0');
+        banner.classList.add('opacity-0', '-translate-y-2');
+      }, 2600);
+    }
   }
 
   function formatTime(sec) {
@@ -222,6 +252,7 @@
     gameState.frenzyActiveTimer = 12.0;
     sfx.frenzyChord();
     addTrauma(0.55);
+    triggerHitStop(0.05);
     const { cx, cy } = getPondCenterAndRadii();
     spawnParticles(cx, cy, '#fde047', 22, 140);
     addFloatingText(cx, cy - 30, '2X GOLDEN FEVER FRENZY! (12s)', '#fde047');
@@ -564,6 +595,8 @@
     gameState.comboCount = 0;
     gameState.comboTimer = 0;
     gameState.shakeTrauma = 0;
+    gameState.hitStopTimer = 0;
+    coinAnimProxy.value = -1;
     gameState.rescueCooldown = 0;
     gameState.levelCompleteTriggered = false;
     gameState.animals = [];
@@ -956,6 +989,10 @@
   // --- 8. FIXED-STEP SIMULATION UPDATE LOOP ---
   function updatePondSimulation(rawDt) {
     if (gameState.screen !== 'pond' || gameState.paused) return;
+    if (gameState.hitStopTimer > 0) {
+      gameState.hitStopTimer = Math.max(0, gameState.hitStopTimer - rawDt);
+      return;
+    }
 
     const dt = rawDt * gameState.speedMultiplier;
     gameState.elapsedTime += dt;
@@ -1348,7 +1385,7 @@
       ctx.translate((Math.random() - 0.5) * 2 * mag, (Math.random() - 0.5) * 2 * mag);
     }
 
-    // 1. Original 2.5D Painted Pond Backdrop
+    // 1. Original 2.5D Painted Pond Backdrop (feathered water cutout reveals live 3D Three.js Ocean Shader)
     const bgImg = SPRITES.pond_bg;
     if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
       ctx.drawImage(bgImg, 0, 0, w, h);
@@ -1358,6 +1395,22 @@
       grassGrad.addColorStop(1, '#194d0b');
       ctx.fillStyle = grassGrad;
       ctx.fillRect(0, 0, w, h);
+    }
+
+    if (backdrop && backdrop.isActive()) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.translate(cx, cy);
+      ctx.scale(1, ry / Math.max(1, rx));
+      const cutGrad = ctx.createRadialGradient(0, 0, rx * 0.58, 0, 0, rx * 0.96);
+      cutGrad.addColorStop(0, 'rgba(0, 0, 0, 0.88)');
+      cutGrad.addColorStop(0.75, 'rgba(0, 0, 0, 0.65)');
+      cutGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = cutGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, rx * 0.96, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     // 1b. Time-of-Day Ambience Lighting
@@ -1763,6 +1816,15 @@
     }
 
     ctx.restore();
+
+    // 10. Pause Overlay Banner (when paused without an open modal)
+    if (gameState.paused && !isModalOpen()) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(4, 24, 46, 0.45)';
+      ctx.fillRect(0, 0, w, h);
+      drawCanvasLabel(ctx, cx, cy, 'PAUSED — Press P or Esc to Resume', '#fff3a1', 16, 'rgba(43, 23, 4, 0.92)');
+      ctx.restore();
+    }
   }
 
   function drawCanvasLabel(ctx, x, y, text, textColor = '#ffffff', fontSize = 11, badgeColor = 'rgba(20, 36, 58, 0.88)') {
@@ -1866,6 +1928,7 @@
             bear.caged = true;
             bear.life = 15;
             addTrauma(0.22);
+            triggerHitStop(0.04);
             spawnParticles(bear.x, bear.y, '#86efac', 12, 95);
             addFloatingText(bear.x, bear.y - 16, 'Caged! Tap/Swipe to store!', '#86efac');
           }
@@ -2019,7 +2082,27 @@
   function updatePondHud() {
     if (gameState.screen !== 'pond') return;
 
-    document.getElementById('hudCoins').textContent = gameState.coins.toLocaleString('en-US');
+    const coinsEl = document.getElementById('hudCoins');
+    if (coinsEl) {
+      if (window.gsap && !prefersReducedMotion() && coinAnimProxy.value >= 0 && coinAnimProxy.value !== gameState.coins) {
+        const gained = gameState.coins > coinAnimProxy.value;
+        window.gsap.killTweensOf(coinAnimProxy);
+        window.gsap.to(coinAnimProxy, {
+          value: gameState.coins,
+          duration: 0.35,
+          ease: 'power2.out',
+          onUpdate: () => {
+            coinsEl.textContent = Math.round(coinAnimProxy.value).toLocaleString('en-US');
+          }
+        });
+        if (gained) {
+          window.gsap.fromTo(coinsEl, { scale: 1.14 }, { scale: 1, duration: 0.25, ease: 'back.out(2)' });
+        }
+      } else {
+        coinAnimProxy.value = gameState.coins;
+        coinsEl.textContent = gameState.coins.toLocaleString('en-US');
+      }
+    }
     updateFrenzyButtonUI();
 
     document.querySelectorAll('#animalBuyBar button').forEach((btn) => {
@@ -2128,7 +2211,12 @@
       if (gameState.comboCount >= 2 && gameState.comboTimer > 0) {
         comboEl.textContent = `Combo x${gameState.comboCount}`;
         comboEl.classList.remove('hidden');
+        if (lastComboShown !== gameState.comboCount && window.gsap && !prefersReducedMotion()) {
+          lastComboShown = gameState.comboCount;
+          window.gsap.fromTo(comboEl, { scale: 1.25 }, { scale: 1, duration: 0.24, ease: 'back.out(2)' });
+        }
       } else {
+        lastComboShown = 0;
         comboEl.classList.add('hidden');
       }
     }
@@ -2200,7 +2288,13 @@
     gameState.paused = true;
     document.getElementById('modalTitle').textContent = title;
     document.getElementById('modalBody').innerHTML = htmlContent;
-    document.getElementById('modalOverlay').classList.remove('hidden');
+    const overlay = document.getElementById('modalOverlay');
+    overlay.classList.remove('hidden');
+    const card = overlay.firstElementChild;
+    if (card && window.gsap && !prefersReducedMotion()) {
+      window.gsap.killTweensOf(card);
+      window.gsap.fromTo(card, { y: 20, scale: 0.96, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.26, ease: 'power3.out' });
+    }
     const closeBtn = document.getElementById('btnCloseModal');
     if (closeBtn) closeBtn.focus();
   }
@@ -2752,6 +2846,14 @@
 
         <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-[#ffffff] border-2 border-[#b5894c]">
           <div>
+            <div class="font-extrabold text-[#261403]">WebGL 3D Ocean Shader (Three.js)</div>
+            <div class="text-xs font-medium text-[#5a340b]">Real-time wave caustics, sun-glitter &amp; 3D sparkles (turn OFF for battery saver).</div>
+          </div>
+          <button id="btnToggleWebgl" type="button" class="${profile.graphics?.webglWater !== false ? 'glossy-green-btn' : 'glossy-blue-btn'} px-3.5 py-1.5 rounded-xl text-xs font-extrabold">${profile.graphics?.webglWater !== false ? '3D Water: ON' : '3D Water: OFF'}</button>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-[#ffffff] border-2 border-[#b5894c]">
+          <div>
             <div class="font-extrabold text-[#261403]">Unlock All ${CAREER_LEVELS.length} Islands (6 Acts) + 60 Bonus Stars</div>
             <div class="text-xs font-medium text-[#5a340b]">Jump directly to Sunken Atlantis or Poseidon's Odyssey and test Lv.5 fleet upgrades.</div>
           </div>
@@ -2770,6 +2872,14 @@
 
     const body = document.getElementById('modalBody');
     body.querySelector('#btnModalOpenSaveManager')?.addEventListener('click', openSaveLoadModal);
+    body.querySelector('#btnToggleWebgl')?.addEventListener('click', () => {
+      profile.graphics = profile.graphics || { webglWater: true };
+      profile.graphics.webglWater = profile.graphics.webglWater === false;
+      if (backdrop) backdrop.setEnabled(profile.graphics.webglWater);
+      saveProfile();
+      drawPondScene();
+      openOptionsModal();
+    });
     body.querySelector('#btnToggleSfx')?.addEventListener('click', () => {
       profile.audio.sfxEnabled = !profile.audio.sfxEnabled;
       sfx.configure(profile.audio);
@@ -2818,7 +2928,7 @@
 
     showModal('Pond Victory!', `
       <div class="flex flex-col items-center text-center gap-3 py-2">
-        <div class="text-5xl">${medalIcon}</div>
+        <div id="victoryMedalIcon" class="text-5xl inline-block">${medalIcon}</div>
         <h4 class="text-2xl font-extrabold text-[#261403]">Island ${gameState.currentLevelNum} Complete — ${medal} Medal!</h4>
         <p class="text-sm font-medium text-[#5a340b]">Your Time: <b>${formatTime(gameState.elapsedTime)}</b> (Gold Target: ${formatTime(gameState.goldTargetTime)})</p>
         <div class="px-4 py-2 rounded-full bg-amber-300 border-2 border-amber-600 font-extrabold text-[#261403]">
@@ -2833,6 +2943,10 @@
     `);
 
     const body = document.getElementById('modalBody');
+    const medalEl = body.querySelector('#victoryMedalIcon');
+    if (medalEl && window.gsap && !prefersReducedMotion()) {
+      window.gsap.fromTo(medalEl, { scale: 0.3, rotate: -18 }, { scale: 1, rotate: 0, duration: 0.6, ease: 'elastic.out(1, 0.5)' });
+    }
     body.querySelector('#btnWinMap')?.addEventListener('click', () => {
       closeModal();
       showMapScreen();
@@ -2929,6 +3043,7 @@
     profile.ambience = next;
     const lbl = document.getElementById('ambienceLabel');
     if (lbl) lbl.textContent = labels[next];
+    if (backdrop) backdrop.setAmbience(next, prefersReducedMotion());
     saveProfile();
     drawPondScene();
     showToast(`Lagoon lighting switched to ${labels[next]} mode.`);
@@ -2961,8 +3076,11 @@
     const wrapper = document.getElementById('canvasWrapper');
     const canvas = document.getElementById('gameCanvas');
     if (!wrapper || !canvas) return;
-    canvas.width = Math.max(640, wrapper.clientWidth);
-    canvas.height = Math.max(380, wrapper.clientHeight);
+    const w = Math.max(640, wrapper.clientWidth);
+    const h = Math.max(380, wrapper.clientHeight);
+    canvas.width = w;
+    canvas.height = h;
+    if (backdrop) backdrop.resize(w, h);
     if (gameState.screen === 'pond') drawPondScene();
   }
 
@@ -2972,6 +3090,9 @@
     lastFrameTime = now;
     if (gameState.screen === 'pond') {
       updatePondSimulation(rawDt);
+      if (backdrop && backdrop.isActive()) {
+        backdrop.render(rawDt * gameState.speedMultiplier, gameState.frenzyActiveTimer > 0, prefersReducedMotion());
+      }
       drawPondScene();
     }
     requestAnimationFrame(mainLoop);
@@ -2980,6 +3101,14 @@
   // --- 16. WIRE UP ALL CONTROLS & KEYBOARD SHORTCUTS ---
   window.addEventListener('load', () => {
     loadProfile();
+    const webglCanvas = document.getElementById('webglBackdrop');
+    if (BackdropRenderer && webglCanvas) {
+      backdrop = new BackdropRenderer(webglCanvas);
+      if (backdrop.init()) {
+        backdrop.setEnabled(profile.graphics?.webglWater !== false);
+        backdrop.setAmbience(profile.ambience || 'day', true);
+      }
+    }
     updateAudioButtonUI();
     const ambLabels = { day: 'Day', sunset: 'Sunset', night: 'Night' };
     const ambLbl = document.getElementById('ambienceLabel');

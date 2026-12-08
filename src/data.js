@@ -435,6 +435,9 @@
       bgmEnabled: true,
       volume: 0.75
     },
+    graphics: {
+      webglWater: true
+    },
     awards: {},
     upgrades: {
       warehouseLevel: 1,
