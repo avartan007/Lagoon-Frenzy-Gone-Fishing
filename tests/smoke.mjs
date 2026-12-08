@@ -159,4 +159,14 @@ test('UI/UX accessibility invariants in index.html and src/styles.css', () => {
   }
 });
 
+test('webgl-backdrop.js exports BackdropRenderer and PRESETS', () => {
+  const webgl = require(path.join(ROOT, 'src', 'webgl-backdrop.js'));
+  assert.equal(typeof webgl.BackdropRenderer, 'function');
+  assert.ok(webgl.PRESETS.day && webgl.PRESETS.sunset && webgl.PRESETS.night);
+  const inst = new webgl.BackdropRenderer(null);
+  assert.equal(inst.init(), false);
+  assert.equal(inst.isActive(), false);
+  assert.ok(/id=["']webglBackdrop["']/.test(html), 'Missing #webglBackdrop canvas in index.html');
+});
+
 console.log(`\nSmoke suite finished: ${passed} checks passed.`);
