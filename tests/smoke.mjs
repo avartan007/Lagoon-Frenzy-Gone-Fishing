@@ -159,14 +159,38 @@ test('UI/UX accessibility invariants in index.html and src/styles.css', () => {
   }
 });
 
-test('webgl-backdrop.js exports BackdropRenderer and PRESETS', () => {
+test('webgl-backdrop.js exports BackdropRenderer, PRESETS, MAX_RIPPLES, and safe ripple/context-loss API', () => {
   const webgl = require(path.join(ROOT, 'src', 'webgl-backdrop.js'));
+  const webglSrc = fs.readFileSync(path.join(ROOT, 'src', 'webgl-backdrop.js'), 'utf8');
   assert.equal(typeof webgl.BackdropRenderer, 'function');
   assert.ok(webgl.PRESETS.day && webgl.PRESETS.sunset && webgl.PRESETS.night);
+  assert.equal(webgl.MAX_RIPPLES, 8);
   const inst = new webgl.BackdropRenderer(null);
   assert.equal(inst.init(), false);
   assert.equal(inst.isActive(), false);
+  assert.equal(inst.addRipple(0.5, 0.5, 0.8), false);
+  assert.ok(webglSrc.includes('webglcontextlost'), 'Missing webglcontextlost handler in src/webgl-backdrop.js');
+  assert.ok(webglSrc.includes('document.hidden'), 'Missing document.hidden render pause guard in src/webgl-backdrop.js');
   assert.ok(/id=["']webglBackdrop["']/.test(html), 'Missing #webglBackdrop canvas in index.html');
+});
+
+test('audio.js supports tactile SFX methods and visibility suspension', () => {
+  const engine = new audio.SoundEngine();
+  for (const method of ['uiClick', 'factoryDone', 'upgradeChime', 'setSuspended']) {
+    assert.equal(typeof engine[method], 'function', `Missing SoundEngine.${method}()`);
+  }
+  engine.setSuspended(true);
+  assert.equal(engine.suspended, true);
+  engine.setSuspended(false);
+  assert.equal(engine.suspended, false);
+});
+
+test('game.js implements fixed-timestep loop, visibilitychange auto-pause, swipe trail, and GSAP choreography', () => {
+  assert.ok(gameSrc.includes('const FIXED_DT = 1 / 60'), 'Missing FIXED_DT fixed-timestep constant');
+  assert.ok(gameSrc.includes("addEventListener('visibilitychange'"), 'Missing visibilitychange auto-pause listener');
+  assert.ok(gameSrc.includes('gameState.swipeTrail'), 'Missing swipeTrail ribbon state');
+  assert.ok(gameSrc.includes('backdrop.addRipple('), 'Missing WebGL ripple forwarding');
+  assert.ok(gameSrc.includes("querySelectorAll('.island-card')"), 'Missing GSAP island-card stagger choreography');
 });
 
 console.log(`\nSmoke suite finished: ${passed} checks passed.`);
