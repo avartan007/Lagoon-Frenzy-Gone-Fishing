@@ -8,6 +8,7 @@
       this.sfxEnabled = true;
       this.bgmEnabled = true;
       this.volume = 0.75;
+      this.suspended = false;
       this.bgmTimer = null;
       this.bgmStep = 0;
       this.shouldPlayBgm = () => false;
@@ -23,17 +24,30 @@
       return !this.sfxEnabled && !this.bgmEnabled;
     }
 
+    setSuspended(isHidden) {
+      this.suspended = !!isHidden;
+      if (!this.ctx) return;
+      try {
+        if (this.suspended && this.ctx.state === 'running') {
+          this.ctx.suspend().catch(() => {});
+        } else if (!this.suspended && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      } catch (_) {}
+    }
+
     init() {
       if (!this.ctx && typeof window !== 'undefined') {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (AudioCtx) this.ctx = new AudioCtx();
       }
-      if (this.ctx && this.ctx.state === 'suspended') {
+      if (this.ctx && !this.suspended && this.ctx.state === 'suspended') {
         this.ctx.resume().catch(() => {});
       }
     }
 
     playTone(freq, type = 'sine', duration = 0.14, gainVal = 0.12, slideFreq = null, bus = 'sfx') {
+      if (this.suspended) return;
       if (bus === 'sfx' && !this.sfxEnabled) return;
       if (bus === 'bgm' && !this.bgmEnabled) return;
       if (this.volume <= 0.01) return;
@@ -58,21 +72,40 @@
       } catch (_) {}
     }
 
+    uiClick() {
+      const jitter = 0.96 + Math.random() * 0.08;
+      this.playTone(540 * jitter, 'sine', 0.045, 0.06, 720 * jitter);
+    }
+
     splash() {
-      const jitter = 0.94 + Math.random() * 0.12;
+      const jitter = 0.92 + Math.random() * 0.16;
       this.playTone(320 * jitter, 'sine', 0.16, 0.11, 680 * jitter);
     }
 
     pop(comboLevel = 1) {
       // Escalate pitch softly along a major pentatonic scale during combo streaks
-      const pentatonic = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+      const pentatonic = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
       const base = pentatonic[Math.min(pentatonic.length - 1, Math.max(0, comboLevel - 1))];
-      this.playTone(base, 'triangle', 0.12, 0.14, base * 1.45);
+      const jitter = 0.985 + Math.random() * 0.03;
+      this.playTone(base * jitter, 'triangle', 0.12, 0.14, base * 1.45 * jitter);
     }
 
     coin() {
-      this.playTone(987.77, 'sine', 0.09, 0.13);
-      setTimeout(() => this.playTone(1318.5, 'sine', 0.18, 0.13), 70);
+      const jitter = 0.97 + Math.random() * 0.06;
+      this.playTone(987.77 * jitter, 'sine', 0.09, 0.13);
+      setTimeout(() => this.playTone(1318.5 * jitter, 'sine', 0.18, 0.13), 70);
+    }
+
+    factoryDone() {
+      this.playTone(659.25, 'triangle', 0.1, 0.11, 783.99);
+      setTimeout(() => this.playTone(987.77, 'sine', 0.16, 0.12), 75);
+    }
+
+    upgradeChime() {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((n, idx) => {
+        setTimeout(() => this.playTone(n, 'sine', 0.16, 0.12), idx * 65);
+      });
     }
 
     bearWarn() {
@@ -81,11 +114,13 @@
     }
 
     bearRoar() {
-      this.playTone(150, 'sawtooth', 0.28, 0.13, 85);
+      const jitter = 0.94 + Math.random() * 0.12;
+      this.playTone(150 * jitter, 'sawtooth', 0.28, 0.13, 85 * jitter);
     }
 
     cageHit() {
-      this.playTone(440, 'square', 0.08, 0.09, 640);
+      const jitter = 0.94 + Math.random() * 0.12;
+      this.playTone(440 * jitter, 'square', 0.08, 0.09, 640 * jitter);
     }
 
     frenzyChord() {
@@ -114,7 +149,7 @@
       if (this.bgmTimer) return;
       const scale = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 392.0, 329.63];
       this.bgmTimer = setInterval(() => {
-        if (!this.bgmEnabled || !this.shouldPlayBgm()) return;
+        if (this.suspended || !this.bgmEnabled || !this.shouldPlayBgm()) return;
         const note = scale[this.bgmStep % scale.length];
         this.playTone(note, 'sine', 0.16, 0.032, null, 'bgm');
         this.bgmStep++;

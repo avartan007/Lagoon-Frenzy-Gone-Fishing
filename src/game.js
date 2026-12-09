@@ -105,6 +105,8 @@
     particles: [],
     floatingTexts: [],
     ripples: [],
+    swipeTrail: [],
+    hoverTarget: null,
     warehouse: {},
     harvestedTotals: {},
     boat: { active: false, timer: 0, duration: 8, pendingCoins: 0 },
@@ -144,6 +146,13 @@
 
   function addRipple(x, y, maxR = 38, color = 'rgba(186, 230, 253, 0.7)') {
     gameState.ripples.push({ x, y, r: 4, maxR, color, alpha: 0.85 });
+    if (backdrop && backdrop.isActive()) {
+      const { w, h } = getPondCenterAndRadii();
+      const u = x / Math.max(1, w);
+      const v = 1 - y / Math.max(1, h);
+      const strength = Math.min(1.4, Math.max(0.35, maxR / 60));
+      backdrop.addRipple(u, v, strength);
+    }
   }
 
   function triggerHitStop(sec = 0.04) {
@@ -333,7 +342,7 @@
       unlockAward('fleet_admiral');
     }
 
-    sfx.fanfare();
+    sfx.upgradeChime();
     saveProfile();
     saveActiveSession(false);
     updatePondHud();
@@ -609,6 +618,8 @@
     gameState.particles = [];
     gameState.floatingTexts = [];
     gameState.ripples = [];
+    gameState.swipeTrail = [];
+    gameState.hoverTarget = null;
     gameState.warehouse = {};
     gameState.harvestedTotals = {};
     gameState.boat = { active: false, timer: 0, duration: getBoatDuration(), pendingCoins: 0 };
@@ -980,7 +991,7 @@
     }
     gameState.coins -= upgCost;
     b.level += 1;
-    sfx.fanfare();
+    sfx.upgradeChime();
     spawnParticles(b.x, b.y, '#fde047', 12, 95);
     addFloatingText(b.x, b.y - 25, `${b.shortName} Lv.${b.level}!`, '#fde047');
     updatePondHud();
@@ -1103,6 +1114,7 @@
         if (b.progress >= b.processTime) {
           b.busy = false;
           b.progress = 0;
+          sfx.factoryDone();
           if (b.activeOutput === 'SPAWN_SALMON') {
             for (let k = 0; k < b.batchCount; k++) spawnAnimalInPond('salmon', false);
             addFloatingText(b.x, b.y - 20, `+${b.batchCount} Salmon Hatched!`, '#93c5fd');
@@ -1316,6 +1328,10 @@
       ft.y -= rawDt * 26;
       ft.life -= rawDt;
       if (ft.life <= 0) gameState.floatingTexts.splice(i, 1);
+    }
+    for (let i = gameState.swipeTrail.length - 1; i >= 0; i--) {
+      gameState.swipeTrail[i].life -= rawDt * 3.8;
+      if (gameState.swipeTrail[i].life <= 0) gameState.swipeTrail.splice(i, 1);
     }
 
     checkSoftLockBailout();
@@ -1815,14 +1831,47 @@
       ctx.restore();
     }
 
+    // 9b. Interactive Hover Target Ring
+    if (gameState.hoverTarget && !gameState.paused) {
+      const ht = gameState.hoverTarget;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(ht.x, ht.y, ht.r + Math.sin(t * 9) * 2, 0, Math.PI * 2);
+      ctx.strokeStyle = ht.color || 'rgba(253, 224, 71, 0.85)';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 4]);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 9c. Touch/Mouse Swipe Collection Trail Ribbon
+    if (gameState.swipeTrail.length > 1 && !prefersReducedMotion()) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (let i = 1; i < gameState.swipeTrail.length; i++) {
+        const prev = gameState.swipeTrail[i - 1];
+        const curr = gameState.swipeTrail[i];
+        ctx.beginPath();
+        ctx.moveTo(prev.x, prev.y);
+        ctx.lineTo(curr.x, curr.y);
+        ctx.strokeStyle = gameState.frenzyActiveTimer > 0
+          ? `rgba(253, 224, 71, ${Math.max(0, curr.life * 0.85)})`
+          : `rgba(125, 211, 252, ${Math.max(0, curr.life * 0.78)})`;
+        ctx.lineWidth = Math.max(1.5, curr.life * 9);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     ctx.restore();
 
     // 10. Pause Overlay Banner (when paused without an open modal)
     if (gameState.paused && !isModalOpen()) {
       ctx.save();
-      ctx.fillStyle = 'rgba(4, 24, 46, 0.45)';
+      ctx.fillStyle = 'rgba(4, 24, 46, 0.48)';
       ctx.fillRect(0, 0, w, h);
-      drawCanvasLabel(ctx, cx, cy, 'PAUSED — Press P or Esc to Resume', '#fff3a1', 16, 'rgba(43, 23, 4, 0.92)');
+      drawCanvasLabel(ctx, cx, cy, 'PAUSED — Tap Pond or Press P / Esc to Resume', '#fff3a1', 15, 'rgba(43, 23, 4, 0.94)');
       ctx.restore();
     }
   }
@@ -1939,10 +1988,47 @@
     return false;
   }
 
+  function detectCanvasHover(x, y) {
+    for (let i = gameState.bonusChests.length - 1; i >= 0; i--) {
+      const bns = gameState.bonusChests[i];
+      if (Math.hypot(bns.x - x, bns.y - y) <= 34) return { x: bns.x, y: bns.y, r: 27, color: 'rgba(253, 224, 71, 0.95)', cursor: 'pointer' };
+    }
+    for (let i = gameState.bears.length - 1; i >= 0; i--) {
+      const bear = gameState.bears[i];
+      if (Math.hypot(bear.x - x, bear.y - y) <= 38) {
+        return { x: bear.x, y: bear.y, r: 34, color: bear.caged ? 'rgba(74, 222, 128, 0.9)' : 'rgba(248, 113, 113, 0.95)', cursor: 'pointer' };
+      }
+    }
+    for (let i = gameState.drops.length - 1; i >= 0; i--) {
+      const d = gameState.drops[i];
+      if (Math.hypot(d.x - x, d.y - y) <= 30) return { x: d.x, y: d.y, r: 24, color: 'rgba(253, 224, 71, 0.9)', cursor: 'pointer' };
+    }
+    for (const b of gameState.buildings) {
+      if (Math.hypot(b.x - x, b.y - y) <= (b.padR || 46)) {
+        const ready = canFactoryRun(b);
+        return { x: b.x, y: b.y, r: (b.padR || 46) * 0.95, color: ready ? 'rgba(74, 222, 128, 0.9)' : 'rgba(125, 211, 252, 0.75)', cursor: 'pointer' };
+      }
+    }
+    const { cx, cy, rx, ry } = getPondCenterAndRadii();
+    const nx = (x - cx) / rx;
+    const ny = (y - cy) / ry;
+    if (nx * nx + ny * ny <= 1.05) return { x: 0, y: 0, r: 0, cursor: 'crosshair' };
+    return null;
+  }
+
   function handleCanvasPointerDown(e) {
-    if (gameState.screen !== 'pond' || gameState.paused) return;
+    if (gameState.screen !== 'pond') return;
+    if (gameState.paused && !isModalOpen() && !gameState.levelCompleteTriggered) {
+      gameState.paused = false;
+      sfx.uiClick();
+      updatePauseButtonUI();
+      showToast('Game Resumed');
+      return;
+    }
+    if (gameState.paused) return;
     isPointerDownOnCanvas = true;
     const { x, y, hitMult } = getCanvasCoordinates(e);
+    gameState.swipeTrail = [{ x, y, life: 1 }];
 
     for (let i = gameState.bonusChests.length - 1; i >= 0; i--) {
       const bns = gameState.bonusChests[i];
@@ -1982,8 +2068,22 @@
   }
 
   function handleCanvasPointerMove(e) {
-    if (!isPointerDownOnCanvas || gameState.screen !== 'pond' || gameState.paused) return;
+    if (gameState.screen !== 'pond' || gameState.paused) return;
     const { x, y, hitMult } = getCanvasCoordinates(e);
+    const canvasEl = document.getElementById('gameCanvas');
+
+    if (!isPointerDownOnCanvas) {
+      if (e.pointerType !== 'touch') {
+        const hit = detectCanvasHover(x, y);
+        gameState.hoverTarget = hit && hit.r > 0 ? hit : null;
+        if (canvasEl) canvasEl.style.cursor = hit ? hit.cursor : 'default';
+      }
+      return;
+    }
+
+    gameState.hoverTarget = null;
+    gameState.swipeTrail.push({ x, y, life: 1 });
+    if (gameState.swipeTrail.length > 18) gameState.swipeTrail.shift();
 
     for (let i = gameState.bonusChests.length - 1; i >= 0; i--) {
       const bns = gameState.bonusChests[i];
@@ -2119,6 +2219,7 @@
     if (fillEl) {
       const pct = Math.min(100, Math.round((used / Math.max(1, cap)) * 100));
       fillEl.style.width = `${pct}%`;
+      fillEl.className = `h-full rounded-full transition-all duration-200 ${pct >= 95 ? 'cap-full' : (pct >= 75 ? 'cap-warn' : 'cap-ok')}`;
     }
 
     const wList = document.getElementById('warehouseItemsList');
@@ -2175,7 +2276,7 @@
           ${iconHtml}
           <span class="text-[10px] sm:text-xs font-extrabold tabular-nums">${cur}/${target}</span>
         </div>
-        ${done ? '<span class="relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-green-600 text-white text-[9px] sm:text-[10px] font-black flex items-center justify-center">✓</span>' : ''}
+        ${done ? '<span class="relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-green-600 text-white flex items-center justify-center" aria-label="Completed"><svg width="10" height="10" class="ui-icon" style="width:10px;height:10px;" aria-hidden="true"><use href="#ico-check"/></svg></span>' : ''}
       `;
       goalsEl.appendChild(div);
     }
@@ -2300,15 +2401,25 @@
   }
 
   function closeModal() {
-    document.getElementById('modalOverlay').classList.add('hidden');
-    if (!gameState.levelCompleteTriggered) {
-      gameState.paused = false;
-    }
-    updatePauseButtonUI();
-    updatePondHud();
-    if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
-      lastFocusedBeforeModal.focus();
-      lastFocusedBeforeModal = null;
+    const overlay = document.getElementById('modalOverlay');
+    const card = overlay ? overlay.firstElementChild : null;
+    const finishClose = () => {
+      if (overlay) overlay.classList.add('hidden');
+      if (!gameState.levelCompleteTriggered) {
+        gameState.paused = false;
+      }
+      updatePauseButtonUI();
+      updatePondHud();
+      if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
+        lastFocusedBeforeModal.focus();
+        lastFocusedBeforeModal = null;
+      }
+    };
+    if (card && window.gsap && !prefersReducedMotion() && !overlay.classList.contains('hidden')) {
+      window.gsap.killTweensOf(card);
+      window.gsap.to(card, { y: 12, scale: 0.97, opacity: 0, duration: 0.16, ease: 'power2.in', onComplete: finishClose });
+    } else {
+      finishClose();
     }
   }
 
@@ -2978,7 +3089,15 @@
     filteredLevels.forEach((lvl) => {
       const unlocked = lvl.level <= profile.unlockedLevel;
       const medal = profile.levelMedals[lvl.level];
-      const medalBadge = medal === 'Gold' ? '🥇' : (medal === 'Silver' ? '🥈' : (medal === 'Bronze' ? '🥉' : (unlocked ? '●' : '🔒')));
+      const medalBadge = medal === 'Gold'
+        ? '<span class="inline-flex items-center gap-0.5 text-[#fde047]" title="Gold Medal"><svg width="13" height="13" class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ico-star"/></svg>Gold</span>'
+        : (medal === 'Silver'
+          ? '<span class="inline-flex items-center gap-0.5 text-slate-200" title="Silver Medal"><svg width="13" height="13" class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ico-star"/></svg>Silver</span>'
+          : (medal === 'Bronze'
+            ? '<span class="inline-flex items-center gap-0.5 text-amber-300" title="Bronze Medal"><svg width="13" height="13" class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ico-star"/></svg>Bronze</span>'
+            : (unlocked
+              ? '<span class="inline-flex items-center gap-0.5 text-[#7ce8ff]"><svg width="13" height="13" class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ico-play"/></svg>Open</span>'
+              : '<span class="inline-flex items-center gap-0.5 text-amber-100/75" aria-label="Locked"><svg width="13" height="13" class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ico-lock"/></svg></span>')));
       const hasCheckpointHere = savedSnap && savedSnap.mode === 'career' && savedSnap.currentLevelNum === lvl.level;
 
       const goalIcons = Object.keys(lvl.goals).map((k) => {
@@ -2987,31 +3106,57 @@
       }).join(' ');
 
       const card = document.createElement('div');
-      card.className = `wood-frame rounded-xl p-2.5 flex flex-col justify-between gap-1.5 ${unlocked ? 'hover:brightness-105 cursor-pointer' : 'opacity-65 cursor-not-allowed'}`;
+      card.className = `island-card wood-frame rounded-xl p-2.5 flex flex-col justify-between gap-1.5 ${unlocked ? 'cursor-pointer' : 'opacity-65 cursor-not-allowed'}`;
+      card.dataset.unlocked = unlocked ? 'true' : 'false';
+      if (unlocked) {
+        card.tabIndex = 0;
+        card.setAttribute('role', 'button');
+        card.setAttribute('aria-label', `${hasCheckpointHere ? 'Resume' : 'Play'} Island ${lvl.level}: ${lvl.title}`);
+      }
       card.innerHTML = `
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-1">
           <span class="px-2 py-0.5 rounded-full bg-[#3d2105] text-[#ffef7a] text-[11px] font-extrabold">Island ${lvl.level} • ${(ACT_NAMES[lvl.act] || 'Act').split(':')[0]}</span>
-          <span class="text-sm font-bold text-[#ffef7a]">${hasCheckpointHere ? 'Saved' : medalBadge}</span>
+          <span class="text-[11px] font-extrabold text-[#ffef7a]">${hasCheckpointHere ? 'Saved' : medalBadge}</span>
         </div>
         <div>
           <div class="font-extrabold text-sm text-[#ffffff] leading-snug">${lvl.title}</div>
           <div class="text-xs font-medium text-[#ffebb3] line-clamp-1">${lvl.subtitle}</div>
         </div>
         <div class="flex items-center justify-between pt-1.5 border-t border-[#784614]">
-          <span class="text-xs font-bold text-[#fff8dc]" title="Gold Target: ${formatTime(lvl.goldTime)}">${goalIcons} • ${formatTime(lvl.goldTime)}</span>
-          <button type="button" class="${unlocked ? 'glossy-green-btn' : 'glossy-blue-btn'} px-3 py-0.5 rounded-full text-xs font-extrabold" ${!unlocked ? 'disabled' : ''}>
+          <span class="text-xs font-bold text-[#fff8dc] tabular-nums" title="Gold Target: ${formatTime(lvl.goldTime)}">${goalIcons} • ${formatTime(lvl.goldTime)}</span>
+          <button type="button" tabindex="-1" class="${unlocked ? 'glossy-green-btn' : 'glossy-blue-btn'} px-3 py-0.5 rounded-full text-xs font-extrabold" ${!unlocked ? 'disabled' : ''}>
             ${hasCheckpointHere ? 'Resume' : (unlocked ? 'Play' : 'Locked')}
           </button>
         </div>
       `;
       if (unlocked) {
-        card.addEventListener('click', () => {
+        const launch = () => {
+          sfx.uiClick();
           if (hasCheckpointHere) resumeSavedSession();
           else startPondLevel(lvl.level, 'career');
+        };
+        card.addEventListener('click', launch);
+        card.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            launch();
+          }
         });
       }
       mapGrid.appendChild(card);
     });
+
+    if (gameState.screen === 'map' && window.gsap && !prefersReducedMotion()) {
+      const cards = mapGrid.querySelectorAll('.island-card');
+      if (cards.length > 0) {
+        window.gsap.killTweensOf(cards);
+        window.gsap.fromTo(
+          cards,
+          { opacity: 0, y: 12, scale: 0.97 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.28, stagger: { amount: 0.22, from: 'start' }, ease: 'back.out(1.3)', clearProps: 'transform,opacity' }
+        );
+      }
+    }
   }
 
   function showTitleScreen() {
@@ -3084,14 +3229,24 @@
     if (gameState.screen === 'pond') drawPondScene();
   }
 
+  const FIXED_DT = 1 / 60;
+  let simAccumulator = 0;
   let lastFrameTime = performance.now();
   function mainLoop(now) {
-    const rawDt = Math.min(0.1, (now - lastFrameTime) / 1000);
+    const frameDt = Math.min(0.1, Math.max(0, (now - lastFrameTime) / 1000));
     lastFrameTime = now;
-    if (gameState.screen === 'pond') {
-      updatePondSimulation(rawDt);
+    if (gameState.screen === 'pond' && !document.hidden) {
+      if (!gameState.paused) {
+        simAccumulator = Math.min(simAccumulator + frameDt, FIXED_DT * 5);
+        while (simAccumulator >= FIXED_DT) {
+          updatePondSimulation(FIXED_DT);
+          simAccumulator -= FIXED_DT;
+        }
+      } else {
+        simAccumulator = 0;
+      }
       if (backdrop && backdrop.isActive()) {
-        backdrop.render(rawDt * gameState.speedMultiplier, gameState.frenzyActiveTimer > 0, prefersReducedMotion());
+        backdrop.render(frameDt * gameState.speedMultiplier, gameState.frenzyActiveTimer > 0, prefersReducedMotion());
       }
       drawPondScene();
     }
@@ -3118,6 +3273,20 @@
     resizeCanvas();
     window.addEventListener('resize', resizeCanvas);
     window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 150));
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        sfx.setSuspended(true);
+        if (gameState.screen === 'pond' && !gameState.paused && !gameState.levelCompleteTriggered) {
+          gameState.paused = true;
+          saveActiveSession(false);
+          updatePauseButtonUI();
+        }
+      } else {
+        lastFrameTime = performance.now();
+        simAccumulator = 0;
+        sfx.setSuspended(false);
+      }
+    });
     window.addEventListener('beforeunload', () => {
       if (gameState.screen === 'pond' && !gameState.levelCompleteTriggered) saveActiveSession(false);
     });
