@@ -14,7 +14,7 @@
   "scripts": {
     "start": "npx serve .",
     "dev": "npx serve .",
-    "test": "node --check src/data.js && node --check src/save-sanitizer.js && node --check src/audio.js && node --check src/webgl-backdrop.js && node --check src/game.js && node tests/smoke.mjs"
+    "test": "node --check src/data.js && node --check src/save-sanitizer.js && node --check src/audio.js && node --check src/webgl-backdrop.js && node --check src/renderer.js && node --check src/game.js && node tests/smoke.mjs"
   },
   "keywords": [
     "html5-game",

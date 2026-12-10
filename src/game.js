@@ -17,6 +17,7 @@
   const { SoundEngine } = window.LagoonAudio;
   const { escapeHtml, encodeSaveBundle, decodeSaveBundle, sanitizeProfile, sanitizeSession } = window.LagoonSave;
   const BackdropRenderer = window.LagoonWebGL ? window.LagoonWebGL.BackdropRenderer : null;
+  const { drawPondScene: renderPondScene } = window.LagoonRenderer;
 
   // --- 0. PRELOAD ILLUSTRATED 2.5D SPRITES & BACKDROP ---
   const SPRITES = {};
@@ -987,14 +988,20 @@
   }
 
   // --- 8. FIXED-STEP SIMULATION UPDATE LOOP ---
-  function updatePondSimulation(rawDt) {
-    if (gameState.screen !== 'pond' || gameState.paused) return;
-    if (gameState.hitStopTimer > 0) {
-      gameState.hitStopTimer = Math.max(0, gameState.hitStopTimer - rawDt);
-      return;
+  function findNearest(items, x, y) {
+    let best = null;
+    let minDist = Infinity;
+    for (const item of items) {
+      const dist = Math.hypot(item.x - x, item.y - y);
+      if (dist < minDist) {
+        minDist = dist;
+        best = item;
+      }
     }
+    return { item: best, dist: minDist };
+  }
 
-    const dt = rawDt * gameState.speedMultiplier;
+  function stepTimersAndTransit(dt, rawDt) {
     gameState.elapsedTime += dt;
     gameState.autoSaveAccum += rawDt;
     if (gameState.rescueCooldown > 0) gameState.rescueCooldown = Math.max(0, gameState.rescueCooldown - rawDt);
@@ -1010,7 +1017,6 @@
       updateFrenzyButtonUI();
     }
 
-    // Drifting Bonus Starfish / Mystery Clam
     gameState.bonusStarfishTimer -= dt;
     if (gameState.bonusStarfishTimer <= 0) {
       gameState.bonusStarfishTimer = 18 + Math.random() * 8;
@@ -1023,16 +1029,11 @@
       if (bns.life <= 0) gameState.bonusChests.splice(i, 1);
     }
 
-    // Auto-save live pond checkpoint every 3.5 real seconds
     if (gameState.autoSaveAccum >= 3.5) {
       gameState.autoSaveAccum = 0;
       saveActiveSession(false);
     }
 
-    const { cx, cy, rx, ry } = getPondCenterAndRadii();
-    const frenzyMult = gameState.frenzyActiveTimer > 0 ? 1.65 : 1.0;
-
-    // 1. Bear Telegraph & Spawner
     gameState.bearSpawnTimer -= dt;
     if (gameState.bearSpawnTimer <= 0) {
       gameState.bearSpawnTimer = gameState.bearInterval * (0.85 + Math.random() * 0.35);
@@ -1047,69 +1048,61 @@
       }
     }
 
-    // 2. Boat Transit
     if (gameState.boat.active) {
       gameState.boat.timer -= dt;
-      if (gameState.boat.timer <= 0) {
-        completeBoatArrival();
-      }
+      if (gameState.boat.timer <= 0) completeBoatArrival();
     }
-
-    // 3. Helicopter Transit
     if (gameState.heli.active) {
       gameState.heli.timer -= dt;
-      if (gameState.heli.timer <= 0) {
-        completeHeliArrival();
-      }
+      if (gameState.heli.timer <= 0) completeHeliArrival();
     }
 
-    // 4. Foods
     for (let i = gameState.foods.length - 1; i >= 0; i--) {
       gameState.foods[i].life -= dt;
       if (gameState.foods[i].life <= 0) gameState.foods.splice(i, 1);
     }
-
-    // 5. Floating Drops
     for (let i = gameState.drops.length - 1; i >= 0; i--) {
       const d = gameState.drops[i];
       d.life -= dt;
       d.bob += dt * 3;
       if (d.life <= 0) gameState.drops.splice(i, 1);
     }
+  }
 
-    // 6. Shore Factories
+  function stepFactories(dt, cx, frenzyMult) {
     for (const b of gameState.buildings) {
-      if (b.busy) {
-        const speedMult = (1 + (b.level - 1) * 0.28) * frenzyMult;
-        b.progress += dt * speedMult;
-        if (b.progress >= b.processTime) {
-          b.busy = false;
-          b.progress = 0;
-          sfx.factoryDone();
-          if (b.activeOutput === 'SPAWN_SALMON') {
-            for (let k = 0; k < b.batchCount; k++) spawnAnimalInPond('salmon', false);
-            addFloatingText(b.x, b.y - 20, `+${b.batchCount} Salmon Hatched!`, '#93c5fd');
-          } else {
-            for (let k = 0; k < b.batchCount; k++) {
-              const offsetAngle = (k / Math.max(1, b.batchCount)) * Math.PI;
-              const dropX = b.x + (b.x < cx ? 50 : -50) + Math.cos(offsetAngle) * 14;
-              const dropY = b.y + 14 + Math.sin(offsetAngle) * 12;
-              spawnPondDrop(b.activeOutput, dropX, dropY);
-            }
-            if (b.activeOutput === 'caviar_butter' || b.activeOutput === 'packaged_caviar') {
-              profile.totalCaviarCrafted = (profile.totalCaviarCrafted || 0) + b.batchCount;
-              if (profile.totalCaviarCrafted >= 10) unlockAward('caviar_chef');
-            }
-            if (b.activeOutput === 'fine_jewelry') {
-              profile.totalJewelryCrafted = (profile.totalJewelryCrafted || 0) + b.batchCount;
-              if (profile.totalJewelryCrafted >= 5) unlockAward('pearl_jeweler');
-            }
-          }
-        }
+      if (!b.busy) continue;
+      const speedMult = (1 + (b.level - 1) * 0.28) * frenzyMult;
+      b.progress += dt * speedMult;
+      if (b.progress < b.processTime) continue;
+
+      b.busy = false;
+      b.progress = 0;
+      sfx.factoryDone();
+      if (b.activeOutput === 'SPAWN_SALMON') {
+        for (let k = 0; k < b.batchCount; k++) spawnAnimalInPond('salmon', false);
+        addFloatingText(b.x, b.y - 20, `+${b.batchCount} Salmon Hatched!`, '#93c5fd');
+        continue;
+      }
+
+      for (let k = 0; k < b.batchCount; k++) {
+        const offsetAngle = (k / Math.max(1, b.batchCount)) * Math.PI;
+        const dropX = b.x + (b.x < cx ? 50 : -50) + Math.cos(offsetAngle) * 14;
+        const dropY = b.y + 14 + Math.sin(offsetAngle) * 12;
+        spawnPondDrop(b.activeOutput, dropX, dropY);
+      }
+      if (b.activeOutput === 'caviar_butter' || b.activeOutput === 'packaged_caviar') {
+        profile.totalCaviarCrafted = (profile.totalCaviarCrafted || 0) + b.batchCount;
+        if (profile.totalCaviarCrafted >= 10) unlockAward('caviar_chef');
+      }
+      if (b.activeOutput === 'fine_jewelry') {
+        profile.totalJewelryCrafted = (profile.totalJewelryCrafted || 0) + b.batchCount;
+        if (profile.totalJewelryCrafted >= 5) unlockAward('pearl_jeweler');
       }
     }
+  }
 
-    // 7. Bears
+  function stepBears(dt, rawDt, { cx, cy, rx, ry }) {
     for (let i = gameState.bears.length - 1; i >= 0; i--) {
       const bear = gameState.bears[i];
       if (bear.hitScale && bear.hitScale > 1) {
@@ -1142,30 +1135,34 @@
         bear.vy = Math.sin(ang) * 45;
       }
 
-      if (bear.graceTimer <= 0) {
-        for (let j = gameState.drops.length - 1; j >= 0; j--) {
-          const d = gameState.drops[j];
-          if (Math.hypot(d.x - bear.x, d.y - bear.y) < 30) {
-            addFloatingText(d.x, d.y, 'Chomp!', '#f87171');
-            gameState.drops.splice(j, 1);
-          }
+      if (bear.graceTimer > 0) continue;
+
+      for (let j = gameState.drops.length - 1; j >= 0; j--) {
+        const d = gameState.drops[j];
+        if (Math.hypot(d.x - bear.x, d.y - bear.y) < 30) {
+          addFloatingText(d.x, d.y, 'Chomp!', '#f87171');
+          gameState.drops.splice(j, 1);
         }
-        for (let j = gameState.animals.length - 1; j >= 0; j--) {
-          const anim = gameState.animals[j];
-          if (anim.type !== 'shark' && Math.hypot(anim.x - bear.x, anim.y - bear.y) < 28) {
-            addFloatingText(anim.x, anim.y, `Bear tossed ${ANIMALS_DATA[anim.type].name}!`, '#f87171');
-            sfx.bearRoar();
-            addTrauma(0.28);
-            spawnParticles(anim.x, anim.y, '#fca5a5', 8, 90);
-            gameState.animals.splice(j, 1);
-            updatePondHud();
-            break;
-          }
+      }
+      for (let j = gameState.animals.length - 1; j >= 0; j--) {
+        const anim = gameState.animals[j];
+        if (anim.type !== 'shark' && Math.hypot(anim.x - bear.x, anim.y - bear.y) < 28) {
+          addFloatingText(anim.x, anim.y, `Bear tossed ${ANIMALS_DATA[anim.type].name}!`, '#f87171');
+          sfx.bearRoar();
+          addTrauma(0.28);
+          spawnParticles(anim.x, anim.y, '#fca5a5', 8, 90);
+          gameState.animals.splice(j, 1);
+          updatePondHud();
+          break;
         }
       }
     }
+  }
 
-    // 8. Animals
+  function stepAnimals(dt, rawDt, { cx, cy, rx, ry }, frenzyMult) {
+    const swimSpeedMult = gameState.frenzyActiveTimer > 0 ? 1.35 : 1.0;
+    const dropRateMult = gameState.frenzyActiveTimer > 0 ? 2.2 : 1.0;
+
     for (let i = gameState.animals.length - 1; i >= 0; i--) {
       const a = gameState.animals[i];
       const data = ANIMALS_DATA[a.type];
@@ -1191,27 +1188,15 @@
             addFloatingText(targetBear.x, targetBear.y - 15, 'Shark Caged Bear!', '#38bdf8');
           }
         }
-      }
-
-      if (data.role === 'collector' && getWarehouseUsed() < getWarehouseCapacity()) {
-        if (gameState.drops.length > 0) {
-          let nearest = gameState.drops[0];
-          let minDist = Math.hypot(nearest.x - a.x, nearest.y - a.y);
-          for (const d of gameState.drops) {
-            const dist = Math.hypot(d.x - a.x, d.y - a.y);
-            if (dist < minDist) {
-              minDist = dist;
-              nearest = d;
-            }
-          }
+      } else if (data.role === 'collector' && getWarehouseUsed() < getWarehouseCapacity() && gameState.drops.length > 0) {
+        const { item: nearest, dist: minDist } = findNearest(gameState.drops, a.x, a.y);
+        if (nearest) {
           const ang = Math.atan2(nearest.y - a.y, nearest.x - a.x);
           a.vx = Math.cos(ang) * data.speed * 1.2 * frenzyMult;
           a.vy = Math.sin(ang) * data.speed * 1.2 * frenzyMult;
           if (minDist < 28) collectDrop(nearest, true);
         }
-      }
-
-      if (data.role === 'producer') {
+      } else if (data.role === 'producer') {
         a.hunger -= data.hungerRate * dt;
         if (a.hunger <= 0) {
           addFloatingText(a.x, a.y, `${data.name} starved!`, '#fca5a5');
@@ -1222,16 +1207,8 @@
 
         if (a.hunger < 68) {
           const matchingFoods = gameState.foods.filter((f) => f.type === data.foodType);
-          if (matchingFoods.length > 0) {
-            let nearestF = matchingFoods[0];
-            let minDist = Math.hypot(nearestF.x - a.x, nearestF.y - a.y);
-            for (const f of matchingFoods) {
-              const d = Math.hypot(f.x - a.x, f.y - a.y);
-              if (d < minDist) {
-                minDist = d;
-                nearestF = f;
-              }
-            }
+          const { item: nearestF, dist: minDist } = findNearest(matchingFoods, a.x, a.y);
+          if (nearestF) {
             const ang = Math.atan2(nearestF.y - a.y, nearestF.x - a.x);
             a.vx = Math.cos(ang) * data.speed * 1.25 * frenzyMult;
             a.vy = Math.sin(ang) * data.speed * 1.25 * frenzyMult;
@@ -1247,7 +1224,7 @@
         }
 
         if (a.hunger > 25 && data.dropItem) {
-          a.dropTimer -= dt * (gameState.frenzyActiveTimer > 0 ? 2.2 : 1.0);
+          a.dropTimer -= dt * dropRateMult;
           if (a.dropTimer <= 0) {
             a.dropTimer = data.dropInterval;
             a.popScale = 1.18;
@@ -1256,8 +1233,8 @@
         }
       }
 
-      a.x += a.vx * dt * (gameState.frenzyActiveTimer > 0 ? 1.35 : 1.0);
-      a.y += a.vy * dt * (gameState.frenzyActiveTimer > 0 ? 1.35 : 1.0);
+      a.x += a.vx * dt * swimSpeedMult;
+      a.y += a.vy * dt * swimSpeedMult;
       if (Math.abs(a.vx) > 1) a.facing = a.vx >= 0 ? 1 : -1;
 
       const nx = (a.x - cx) / (rx * 0.84);
@@ -1268,8 +1245,9 @@
         a.vy = Math.sin(ang) * data.speed;
       }
     }
+  }
 
-    // 9. Bubbles, Ripples, Particles & Floating Texts
+  function stepAmbientEffects(dt, rawDt, { cy, ry }) {
     for (const b of gameState.bubbles) {
       b.y -= b.speed * dt;
       b.wobble += dt * 3;
@@ -1304,6 +1282,24 @@
       gameState.swipeTrail[i].life -= rawDt * 3.8;
       if (gameState.swipeTrail[i].life <= 0) gameState.swipeTrail.splice(i, 1);
     }
+  }
+
+  function updatePondSimulation(rawDt) {
+    if (gameState.screen !== 'pond' || gameState.paused) return;
+    if (gameState.hitStopTimer > 0) {
+      gameState.hitStopTimer = Math.max(0, gameState.hitStopTimer - rawDt);
+      return;
+    }
+
+    const dt = rawDt * gameState.speedMultiplier;
+    const geom = getPondCenterAndRadii();
+    const frenzyMult = gameState.frenzyActiveTimer > 0 ? 1.65 : 1.0;
+
+    stepTimersAndTransit(dt, rawDt);
+    stepFactories(dt, geom.cx, frenzyMult);
+    stepBears(dt, rawDt, geom);
+    stepAnimals(dt, rawDt, geom, frenzyMult);
+    stepAmbientEffects(dt, rawDt, geom);
 
     checkSoftLockBailout();
     updateRealtimeCounters();
@@ -1355,548 +1351,21 @@
     }
   }
 
-  // --- 10. CANVAS RENDERING (Trauma Shake, Ready-Factory Glow, Bear Radar, Swim Wakes, Particles) ---
+  // --- 10. CANVAS RENDERING (Delegated to src/renderer.js) ---
   function drawPondScene() {
-    const canvas = document.getElementById('gameCanvas');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    const { cx, cy, rx, ry, w, h } = getPondCenterAndRadii();
-    const t = performance.now() * 0.001;
-
-    ctx.clearRect(0, 0, w, h);
-    ctx.save();
-
-    // Trauma Screen Shake
-    if (gameState.shakeTrauma > 0.01) {
-      const mag = gameState.shakeTrauma * gameState.shakeTrauma * 9;
-      ctx.translate((Math.random() - 0.5) * 2 * mag, (Math.random() - 0.5) * 2 * mag);
-    }
-
-    // 1. Original 2.5D Painted Pond Backdrop (feathered water cutout reveals live 3D Three.js Ocean Shader)
-    const bgImg = SPRITES.pond_bg;
-    if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
-      ctx.drawImage(bgImg, 0, 0, w, h);
-    } else {
-      const grassGrad = ctx.createRadialGradient(cx, cy, rx * 0.7, cx, cy, Math.max(w, h) * 0.75);
-      grassGrad.addColorStop(0, '#4ea82f');
-      grassGrad.addColorStop(1, '#194d0b');
-      ctx.fillStyle = grassGrad;
-      ctx.fillRect(0, 0, w, h);
-    }
-
-    if (backdrop && backdrop.isActive()) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.translate(cx, cy);
-      ctx.scale(1, ry / Math.max(1, rx));
-      const cutGrad = ctx.createRadialGradient(0, 0, rx * 0.58, 0, 0, rx * 0.96);
-      cutGrad.addColorStop(0, 'rgba(0, 0, 0, 0.88)');
-      cutGrad.addColorStop(0.75, 'rgba(0, 0, 0, 0.65)');
-      cutGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = cutGrad;
-      ctx.beginPath();
-      ctx.arc(0, 0, rx * 0.96, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // 1b. Time-of-Day Ambience Lighting
-    const ambience = profile.ambience || 'day';
-    if (ambience === 'sunset') {
-      ctx.save();
-      const sunGrad = ctx.createLinearGradient(0, 0, w, h);
-      sunGrad.addColorStop(0, 'rgba(251, 146, 60, 0.22)');
-      sunGrad.addColorStop(0.5, 'rgba(217, 119, 6, 0.14)');
-      sunGrad.addColorStop(1, 'rgba(124, 45, 18, 0.24)');
-      ctx.fillStyle = sunGrad;
-      ctx.fillRect(0, 0, w, h);
-      ctx.restore();
-    } else if (ambience === 'night') {
-      ctx.save();
-      ctx.fillStyle = 'rgba(6, 20, 48, 0.42)';
-      ctx.fillRect(0, 0, w, h);
-      const bioGrad = ctx.createRadialGradient(cx, cy, rx * 0.1, cx, cy, rx * 0.95);
-      bioGrad.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
-      bioGrad.addColorStop(0.6, 'rgba(16, 185, 129, 0.16)');
-      bioGrad.addColorStop(1, 'rgba(6, 20, 48, 0)');
-      ctx.fillStyle = bioGrad;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // 2. Underwater Sunbeams, Frenzy Shimmer, Caustics & Bubbles
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx * 0.96, ry * 0.96, 0, 0, Math.PI * 2);
-    ctx.clip();
-
-    if (gameState.frenzyActiveTimer > 0) {
-      const fGrad = ctx.createRadialGradient(cx, cy, rx * 0.1, cx, cy, rx * 0.95);
-      fGrad.addColorStop(0, 'rgba(253, 224, 71, 0.30)');
-      fGrad.addColorStop(1, 'rgba(245, 158, 11, 0.05)');
-      ctx.fillStyle = fGrad;
-      ctx.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
-    }
-
-    for (let s = 0; s < 3; s++) {
-      const beamX = cx - rx * 0.45 + s * (rx * 0.45) + Math.sin(t * 0.6 + s) * 22;
-      const grad = ctx.createLinearGradient(beamX - 30, cy - ry, beamX + 40, cy + ry);
-      const beamColor = gameState.frenzyActiveTimer > 0
-        ? 'rgba(254, 240, 138, 0.28)'
-        : (ambience === 'sunset'
-          ? 'rgba(253, 224, 71, 0.20)'
-          : (ambience === 'night' ? 'rgba(45, 212, 191, 0.18)' : 'rgba(224, 242, 254, 0.16)'));
-      grad.addColorStop(0, beamColor);
-      grad.addColorStop(1, 'rgba(224, 242, 254, 0.0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(beamX - 35, cy - ry);
-      ctx.lineTo(beamX + 35, cy - ry);
-      ctx.lineTo(beamX + 95, cy + ry);
-      ctx.lineTo(beamX - 15, cy + ry);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    ctx.strokeStyle = gameState.frenzyActiveTimer > 0
-      ? 'rgba(253, 224, 71, 0.42)'
-      : (ambience === 'night' ? 'rgba(94, 234, 212, 0.28)' : 'rgba(186, 230, 253, 0.22)');
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 3; i++) {
-      ctx.beginPath();
-      ctx.ellipse(
-        cx + Math.sin(t + i) * 18,
-        cy + Math.cos(t * 0.8 + i) * 12,
-        rx * (0.38 + i * 0.2),
-        ry * (0.38 + i * 0.2),
-        0, 0, Math.PI * 2
-      );
-      ctx.stroke();
-    }
-
-    for (const b of gameState.bubbles) {
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-      ctx.fillStyle = ambience === 'night' ? 'rgba(94, 234, 212, 0.45)' : 'rgba(224, 242, 254, 0.35)';
-      ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // 3. Draw 7 Shore Building Pads & Factories with Live "READY" Glow & Recipe Indicators
-    for (const b of gameState.buildings) {
-      b.x = w * b.xRatio;
-      b.y = h * b.yRatio;
-      const padR = Math.min(w, h) * 0.082;
-      b.padR = padR;
-
-      ctx.save();
-      if (b.level === 0) {
-        ctx.beginPath();
-        ctx.ellipse(b.x, b.y + 4, padR * 0.92, padR * 0.56, 0, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(246, 224, 166, 0.38)';
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = 'rgba(120, 74, 21, 0.65)';
-        ctx.stroke();
-
-        drawCanvasLabel(ctx, b.x, b.y - 11, b.shortName, '#fff8dc', 11);
-        drawCanvasLabel(ctx, b.x, b.y + 4, b.recipeBadge, '#fef08a', 9.5, 'rgba(30, 41, 59, 0.82)');
-        drawPricePill(ctx, b.x, b.y + 22, `Build $${b.baseCost}`, gameState.coins >= b.baseCost, false);
-      } else {
-        const isReady = canFactoryRun(b);
-        const facImg = SPRITES.factory;
-        const sprW = Math.round(padR * 1.85);
-        const sprH = Math.round(padR * 1.85);
-
-        // Pulsing emerald halo when ingredients are ready in warehouse!
-        if (isReady) {
-          const pulse = 1 + Math.sin(t * 6) * 0.07;
-          ctx.beginPath();
-          ctx.ellipse(b.x, b.y + 8, padR * 1.08 * pulse, padR * 0.64 * pulse, 0, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(34, 197, 94, 0.32)';
-          ctx.fill();
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = '#4ade80';
-          ctx.stroke();
-        } else {
-          ctx.beginPath();
-          ctx.ellipse(b.x, b.y + 8, padR * 0.95, padR * 0.55, 0, 0, Math.PI * 2);
-          ctx.fillStyle = b.roofColor + '50';
-          ctx.fill();
-          ctx.lineWidth = 2.5;
-          ctx.strokeStyle = b.roofColor;
-          ctx.stroke();
-        }
-
-        if (facImg && facImg.complete && facImg.naturalWidth > 0) {
-          const bounceY = b.busy ? Math.sin(t * 10) * 2.5 : 0;
-          ctx.drawImage(facImg, b.x - sprW / 2, b.y - sprH * 0.62 + bounceY, sprW, sprH);
-        }
-
-        const headerText = isReady ? `▶ READY • ${b.shortName} Lv.${b.level}` : `${b.shortName} Lv.${b.level}`;
-        drawCanvasLabel(ctx, b.x, b.y - sprH * 0.58, headerText, isReady ? '#dcfce7' : '#ffef7a', 10.5, isReady ? '#15803d' : b.roofColor);
-
-        if (b.busy) {
-          const pct = Math.min(1, b.progress / b.processTime);
-          const barW = 68;
-          const barH = 10;
-          ctx.fillStyle = '#0f172a';
-          ctx.beginPath();
-          ctx.roundRect(b.x - barW / 2, b.y + 18, barW, barH, 5);
-          ctx.fill();
-          ctx.fillStyle = '#4ade80';
-          ctx.beginPath();
-          ctx.roundRect(b.x - barW / 2 + 1.5, b.y + 19.5, (barW - 3) * pct, barH - 3, 3.5);
-          ctx.fill();
-        } else {
-          const upgCost = Math.round(b.baseCost * (b.level * 1.1));
-          drawPricePill(ctx, b.x, b.y + 26, `Up $${upgCost}`, gameState.coins >= upgCost, true);
-        }
-      }
-      ctx.restore();
-    }
-
-    // 4. Water Ripples
-    for (const rp of gameState.ripples) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.6, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = rp.color;
-      ctx.globalAlpha = Math.max(0, rp.alpha);
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 4b. Bear Splash Warning Telegraphs
-    for (const warn of gameState.bearWarnings) {
-      const pct = 1 - warn.timer / warn.maxTimer;
-      const rad = 18 + Math.sin(t * 14) * 5 + pct * 20;
-      ctx.save();
-      ctx.beginPath();
-      ctx.ellipse(warn.x, warn.y, rad, rad * 0.6, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
-      ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = '#ef4444';
-      ctx.stroke();
-      drawCanvasLabel(ctx, warn.x, warn.y - 24, `Bear Splash ${warn.timer.toFixed(1)}s!`, '#fecaca', 10.5, 'rgba(127, 29, 29, 0.92)');
-      ctx.restore();
-    }
-
-    // 5. Food Pellets & Mackerel
-    for (const f of gameState.foods) {
-      ctx.save();
-      if (f.type === 'mackerel') {
-        const salImg = SPRITES.salmon;
-        if (salImg && salImg.complete && salImg.naturalWidth > 0) {
-          ctx.drawImage(salImg, f.x - 14, f.y - 14, 28, 28);
-        } else {
-          ctx.beginPath();
-          ctx.arc(f.x, f.y, 7, 0, Math.PI * 2);
-          ctx.fillStyle = '#38bdf8';
-          ctx.fill();
-        }
-      } else {
-        const radGrad = ctx.createRadialGradient(f.x - 1.5, f.y - 1.5, 1, f.x, f.y, 6);
-        radGrad.addColorStop(0, '#fef08a');
-        radGrad.addColorStop(0.6, '#facc15');
-        radGrad.addColorStop(1, '#a16207');
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, 6, 0, Math.PI * 2);
-        ctx.fillStyle = radGrad;
-        ctx.fill();
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = '#ffffff';
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    // 6. Swimming Aquatic Animals (with Swim Wakes & Squash/Stretch Pop)
-    for (const a of gameState.animals) {
-      const data = ANIMALS_DATA[a.type];
-      const bobY = Math.sin(a.bobPhase) * 3.5;
-      const spr = SPRITES[data.spriteKey];
-      const pop = a.popScale || 1;
-      const drawR = data.size * 1.55 * pop;
-
-      ctx.save();
-      ctx.translate(a.x, a.y + bobY);
-
-      // Soft water V-wake behind swimming creature
-      ctx.save();
-      ctx.strokeStyle = 'rgba(224, 242, 254, 0.32)';
-      ctx.lineWidth = 1.6;
-      const wakeDir = -a.facing;
-      ctx.beginPath();
-      ctx.moveTo(wakeDir * drawR * 0.25, 4);
-      ctx.lineTo(wakeDir * drawR * 0.62, -4);
-      ctx.moveTo(wakeDir * drawR * 0.25, 4);
-      ctx.lineTo(wakeDir * drawR * 0.62, 12);
-      ctx.stroke();
-      ctx.restore();
-
-      // Shadow
-      ctx.beginPath();
-      ctx.ellipse(0, drawR * 0.36, drawR * 0.42, drawR * 0.18, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(2, 22, 46, 0.42)';
-      ctx.fill();
-
-      // Sprite
-      ctx.save();
-      ctx.scale(a.facing, 1);
-      if (spr && spr.complete && spr.naturalWidth > 0) {
-        ctx.drawImage(spr, -drawR / 2, -drawR / 2, drawR, drawR);
-      } else {
-        ctx.beginPath();
-        ctx.ellipse(0, 0, data.size * 0.8, data.size * 0.5, 0, 0, Math.PI * 2);
-        ctx.fillStyle = data.color;
-        ctx.fill();
-      }
-      ctx.restore();
-
-      if (data.role === 'producer') {
-        const hpW = 36;
-        const pct = Math.max(0, Math.min(1, a.hunger / 100));
-        ctx.fillStyle = 'rgba(0,0,0,0.72)';
-        ctx.beginPath();
-        ctx.roundRect(-hpW / 2, -drawR * 0.52, hpW, 6, 3);
-        ctx.fill();
-        ctx.fillStyle = pct > 0.5 ? '#4ade80' : (pct > 0.25 ? '#facc15' : '#ef4444');
-        ctx.beginPath();
-        ctx.roundRect(-hpW / 2 + 1, -drawR * 0.52 + 1, (hpW - 2) * pct, 4, 2);
-        ctx.fill();
-
-        if (a.hunger < 35) {
-          drawCanvasLabel(ctx, 0, -drawR * 0.68, data.foodType === 'mackerel' ? 'Hungry (Mackerel)!' : 'Hungry!', '#fef08a', 10);
-        }
-      }
-      ctx.restore();
-    }
-
-    // 6b. Drifting Golden Starfish & Mystery Clams
-    for (const bns of gameState.bonusChests) {
-      const bobY = Math.sin(bns.bob) * 4;
-      ctx.save();
-      ctx.translate(bns.x, bns.y + bobY);
-      const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
-      g.addColorStop(0, '#ffffff');
-      g.addColorStop(0.5, '#fde047');
-      g.addColorStop(1, '#d97706');
-      ctx.beginPath();
-      ctx.arc(0, 0, 21, 0, Math.PI * 2);
-      ctx.fillStyle = g;
-      ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = '#ffffff';
-      ctx.stroke();
-      ctx.font = '20px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(bns.emoji, 0, 1);
-      drawCanvasLabel(ctx, 0, -28, `${bns.label} (+$${bns.rewardCoins})`, '#fef08a', 10);
-      ctx.restore();
-    }
-
-    // 7. Floating Drops (with urgent blink when < 5s remaining)
-    for (const d of gameState.drops) {
-      const item = ITEMS_DATA[d.itemKey];
-      if (!item) continue;
-      if (d.life < 4.5 && Math.floor(t * 10) % 2 === 0) continue;
-      const bobY = Math.sin(d.bob) * 3.2;
-      ctx.save();
-      ctx.translate(d.x, d.y + bobY);
-
-      const orbGrad = ctx.createRadialGradient(-5, -5, 2, 0, 0, 19);
-      orbGrad.addColorStop(0, '#ffffff');
-      orbGrad.addColorStop(0.35, item.rim || '#fef08a');
-      orbGrad.addColorStop(1, item.color || '#ca8a04');
-
-      ctx.beginPath();
-      ctx.arc(0, 0, 19, 0, Math.PI * 2);
-      ctx.fillStyle = orbGrad;
-      ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = '#ffffff';
-      ctx.stroke();
-
-      ctx.font = '18px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(item.emoji, 0, 1);
-      ctx.restore();
-    }
-
-    // 8. Bears
-    for (const bear of gameState.bears) {
-      ctx.save();
-      ctx.translate(bear.x, bear.y);
-      const bScale = bear.hitScale || 1;
-      ctx.scale(bScale, bScale);
-
-      ctx.beginPath();
-      ctx.ellipse(0, 18, 28, 13, 0, 0, Math.PI * 2);
-      ctx.fillStyle = bear.caged ? 'rgba(250, 204, 21, 0.5)' : 'rgba(239, 68, 68, 0.5)';
-      ctx.fill();
-
-      const bearImg = bear.caged ? SPRITES.bear_caged : SPRITES.bear_swim;
-      const bSize = 66;
-      ctx.save();
-      ctx.scale(bear.facing, 1);
-      if (bearImg && bearImg.complete && bearImg.naturalWidth > 0) {
-        ctx.drawImage(bearImg, -bSize / 2, -bSize / 2, bSize, bSize);
-      } else {
-        ctx.beginPath();
-        ctx.arc(0, 0, 22, 0, Math.PI * 2);
-        ctx.fillStyle = '#78350f';
-        ctx.fill();
-      }
-      ctx.restore();
-
-      if (bear.clicks > 0 && !bear.caged) {
-        ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(-24, -24, 48, 48);
-        for (let bIdx = 1; bIdx <= bear.clicks; bIdx++) {
-          const bx = -24 + (bIdx * 48) / 5;
-          ctx.beginPath();
-          ctx.moveTo(bx, -24);
-          ctx.lineTo(bx, 24);
-          ctx.stroke();
-        }
-      }
-
-      drawCanvasLabel(
-        ctx,
-        0,
-        -36,
-        bear.caged ? 'Tap/Swipe to Store!' : `Cage (${bear.clicks}/${bear.maxClicks})`,
-        bear.caged ? '#bbf7d0' : '#fecaca',
-        11
-      );
-      ctx.restore();
-    }
-
-    // 8b. Particle Bursts
-    for (const p of gameState.particles) {
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // 9. Floating Texts
-    for (const ft of gameState.floatingTexts) {
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
-      drawCanvasLabel(ctx, ft.x, ft.y, ft.text, ft.color, 12.5);
-      ctx.restore();
-    }
-
-    // 9b. Interactive Hover Target Ring
-    if (gameState.hoverTarget && !gameState.paused) {
-      const ht = gameState.hoverTarget;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(ht.x, ht.y, ht.r + Math.sin(t * 9) * 2, 0, Math.PI * 2);
-      ctx.strokeStyle = ht.color || 'rgba(253, 224, 71, 0.85)';
-      ctx.lineWidth = 2.5;
-      ctx.setLineDash([6, 4]);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 9c. Touch/Mouse Swipe Collection Trail Ribbon
-    if (gameState.swipeTrail.length > 1 && !prefersReducedMotion()) {
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      for (let i = 1; i < gameState.swipeTrail.length; i++) {
-        const prev = gameState.swipeTrail[i - 1];
-        const curr = gameState.swipeTrail[i];
-        ctx.beginPath();
-        ctx.moveTo(prev.x, prev.y);
-        ctx.lineTo(curr.x, curr.y);
-        ctx.strokeStyle = gameState.frenzyActiveTimer > 0
-          ? `rgba(253, 224, 71, ${Math.max(0, curr.life * 0.85)})`
-          : `rgba(125, 211, 252, ${Math.max(0, curr.life * 0.78)})`;
-        ctx.lineWidth = Math.max(1.5, curr.life * 9);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    ctx.restore();
-
-    // 10. Pause Overlay Banner (when paused without an open modal)
-    if (gameState.paused && !isModalOpen()) {
-      ctx.save();
-      ctx.fillStyle = 'rgba(4, 24, 46, 0.48)';
-      ctx.fillRect(0, 0, w, h);
-      drawCanvasLabel(ctx, cx, cy, 'PAUSED — Tap Pond or Press P / Esc to Resume', '#fff3a1', 15, 'rgba(43, 23, 4, 0.94)');
-      ctx.restore();
-    }
-  }
-
-  function drawCanvasLabel(ctx, x, y, text, textColor = '#ffffff', fontSize = 11, badgeColor = 'rgba(20, 36, 58, 0.88)') {
-    ctx.save();
-    ctx.font = `800 ${fontSize}px "Plus Jakarta Sans", "Inter", sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const metrics = ctx.measureText(text);
-    const padX = 7;
-    const boxW = metrics.width + padX * 2;
-    const boxH = fontSize + 7;
-
-    ctx.fillStyle = badgeColor;
-    ctx.beginPath();
-    ctx.roundRect(x - boxW / 2, y - boxH / 2, boxW, boxH, 6);
-    ctx.fill();
-    ctx.lineWidth = 1.2;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-    ctx.stroke();
-
-    ctx.fillStyle = textColor;
-    ctx.fillText(text, x, y + 0.5);
-    ctx.restore();
-  }
-
-  function drawPricePill(ctx, x, y, text, affordable, small = false) {
-    const w = small ? 68 : 82;
-    const h = small ? 20 : 23;
-    ctx.save();
-    const grad = ctx.createLinearGradient(x, y - h / 2, x, y + h / 2);
-    if (affordable) {
-      grad.addColorStop(0, '#5ec4ff');
-      grad.addColorStop(0.5, '#0284c7');
-      grad.addColorStop(1, '#034c8c');
-    } else {
-      grad.addColorStop(0, '#64748b');
-      grad.addColorStop(1, '#334155');
-    }
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.roundRect(x - w / 2, y - h / 2, w, h, 11);
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = affordable ? '#fde047' : '#94a3b8';
-    ctx.stroke();
-
-    ctx.fillStyle = affordable ? '#fff8b8' : '#cbd5e1';
-    ctx.font = `800 ${small ? 10.5 : 11.5}px "Plus Jakarta Sans", "Inter", sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, x, y + 0.5);
-    ctx.restore();
+    renderPondScene({
+      canvas: document.getElementById('gameCanvas'),
+      geom: getPondCenterAndRadii(),
+      gameState,
+      profile,
+      sprites: SPRITES,
+      backdrop,
+      animalsData: ANIMALS_DATA,
+      itemsData: ITEMS_DATA,
+      canFactoryRun,
+      reducedMotion: prefersReducedMotion(),
+      modalOpen: isModalOpen()
+    });
   }
 
   // --- 11. POINTER & TOUCH-SWIPE INTERACTION ---
@@ -2101,53 +1570,31 @@
     });
   }
 
+  function updateQuickUpgradeBtn(btnId, upgKey, label) {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    const lv = getUpgradeLevel(upgKey);
+    if (lv >= 5) {
+      btn.textContent = `${label} MAX (Lv.5)`;
+      btn.disabled = true;
+    } else {
+      const cost = UPGRADE_DEFS[upgKey].coinCosts[lv];
+      btn.textContent = `${label} Lv.${lv + 1} ($${cost})`;
+      btn.disabled = gameState.coins < cost;
+    }
+  }
+
   function updateDirectPierUpgradeButtons() {
-    const boatLv = getUpgradeLevel('boatLevel');
-    const shedLv = getUpgradeLevel('warehouseLevel');
-    const heliLv = getUpgradeLevel('heliLevel');
-
     const boatBadge = document.getElementById('boatLevelBadge');
-    if (boatBadge) boatBadge.textContent = `Lv.${boatLv}`;
+    if (boatBadge) boatBadge.textContent = `Lv.${getUpgradeLevel('boatLevel')}`;
     const shedLabel = document.getElementById('warehouseTitleLabel');
-    if (shedLabel) shedLabel.textContent = `Pier Shed Lv.${shedLv}`;
+    if (shedLabel) shedLabel.textContent = `Pier Shed Lv.${getUpgradeLevel('warehouseLevel')}`;
     const heliBadge = document.getElementById('heliLevelBadge');
-    if (heliBadge) heliBadge.textContent = `Lv.${heliLv}`;
+    if (heliBadge) heliBadge.textContent = `Lv.${getUpgradeLevel('heliLevel')}`;
 
-    const btnBoatUpg = document.getElementById('btnQuickUpgBoat');
-    if (btnBoatUpg) {
-      if (boatLv >= 5) {
-        btnBoatUpg.textContent = 'Boat MAX (Lv.5)';
-        btnBoatUpg.disabled = true;
-      } else {
-        const cost = UPGRADE_DEFS.boatLevel.coinCosts[boatLv];
-        btnBoatUpg.textContent = `Boat Lv.${boatLv + 1} ($${cost})`;
-        btnBoatUpg.disabled = gameState.coins < cost;
-      }
-    }
-
-    const btnShedUpg = document.getElementById('btnQuickUpgWarehouse');
-    if (btnShedUpg) {
-      if (shedLv >= 5) {
-        btnShedUpg.textContent = 'Shed MAX (Lv.5)';
-        btnShedUpg.disabled = true;
-      } else {
-        const cost = UPGRADE_DEFS.warehouseLevel.coinCosts[shedLv];
-        btnShedUpg.textContent = `Shed Lv.${shedLv + 1} ($${cost})`;
-        btnShedUpg.disabled = gameState.coins < cost;
-      }
-    }
-
-    const btnHeliUpg = document.getElementById('btnQuickUpgHeli');
-    if (btnHeliUpg) {
-      if (heliLv >= 5) {
-        btnHeliUpg.textContent = 'Heli MAX (Lv.5)';
-        btnHeliUpg.disabled = true;
-      } else {
-        const cost = UPGRADE_DEFS.heliLevel.coinCosts[heliLv];
-        btnHeliUpg.textContent = `Heli Lv.${heliLv + 1} ($${cost})`;
-        btnHeliUpg.disabled = gameState.coins < cost;
-      }
-    }
+    updateQuickUpgradeBtn('btnQuickUpgBoat', 'boatLevel', 'Boat');
+    updateQuickUpgradeBtn('btnQuickUpgWarehouse', 'warehouseLevel', 'Shed');
+    updateQuickUpgradeBtn('btnQuickUpgHeli', 'heliLevel', 'Heli');
   }
 
   function updatePondHud() {
@@ -2259,11 +1706,30 @@
     document.getElementById('hudGoldTarget').textContent = formatTime(gameState.goldTargetTime);
   }
 
+  function updateTransitWidget({ active, timer, duration, statusElId, badgeElId, wrapElId, barElId, activeText, idleText }) {
+    const statusEl = document.getElementById(statusElId);
+    const badgeEl = document.getElementById(badgeElId);
+    const wrapEl = document.getElementById(wrapElId);
+    const barEl = document.getElementById(barElId);
+    if (active) {
+      if (statusEl) statusEl.textContent = activeText;
+      if (badgeEl) badgeEl.classList.remove('hidden');
+      if (wrapEl && barEl) {
+        wrapEl.classList.remove('hidden');
+        const pct = Math.min(100, Math.max(0, Math.round(((duration - timer) / Math.max(0.1, duration)) * 100)));
+        barEl.style.width = `${pct}%`;
+      }
+    } else {
+      if (statusEl) statusEl.textContent = idleText;
+      if (badgeEl) badgeEl.classList.add('hidden');
+      if (wrapEl) wrapEl.classList.add('hidden');
+    }
+  }
+
   function updateRealtimeCounters() {
     if (gameState.screen !== 'pond') return;
     document.getElementById('hudTimer').textContent = formatTime(gameState.elapsedTime);
 
-    // Live Medal Pace indicator
     const paceLabel = document.getElementById('hudPaceLabel');
     const paceBadge = document.getElementById('hudPaceBadge');
     if (paceLabel && paceBadge) {
@@ -2281,7 +1747,6 @@
       }
     }
 
-    // Combo badge
     const comboEl = document.getElementById('hudComboBadge');
     if (comboEl) {
       if (gameState.comboCount >= 2 && gameState.comboTimer > 0) {
@@ -2297,41 +1762,29 @@
       }
     }
 
-    const boatTxt = document.getElementById('boatStatusText');
-    const boatBadge = document.getElementById('boatSailBadge');
-    const boatProgWrap = document.getElementById('boatProgressWrap');
-    const boatProgBar = document.getElementById('boatProgressBar');
-    if (gameState.boat.active) {
-      boatTxt.textContent = `${Math.ceil(gameState.boat.timer)}s (+$${gameState.boat.pendingCoins})`;
-      if (boatBadge) boatBadge.classList.remove('hidden');
-      if (boatProgWrap && boatProgBar) {
-        boatProgWrap.classList.remove('hidden');
-        const pct = Math.min(100, Math.max(0, Math.round(((gameState.boat.duration - gameState.boat.timer) / Math.max(0.1, gameState.boat.duration)) * 100)));
-        boatProgBar.style.width = `${pct}%`;
-      }
-    } else {
-      boatTxt.textContent = 'Boat: Ready (Sell)';
-      if (boatBadge) boatBadge.classList.add('hidden');
-      if (boatProgWrap) boatProgWrap.classList.add('hidden');
-    }
+    updateTransitWidget({
+      active: gameState.boat.active,
+      timer: gameState.boat.timer,
+      duration: gameState.boat.duration,
+      statusElId: 'boatStatusText',
+      badgeElId: 'boatSailBadge',
+      wrapElId: 'boatProgressWrap',
+      barElId: 'boatProgressBar',
+      activeText: `${Math.ceil(gameState.boat.timer)}s (+$${gameState.boat.pendingCoins})`,
+      idleText: 'Boat: Ready (Sell)'
+    });
 
-    const heliTxt = document.getElementById('heliStatusText');
-    const heliBadge = document.getElementById('heliFlyBadge');
-    const heliProgWrap = document.getElementById('heliProgressWrap');
-    const heliProgBar = document.getElementById('heliProgressBar');
-    if (gameState.heli.active) {
-      heliTxt.textContent = `Flying (${Math.ceil(gameState.heli.timer)}s)`;
-      if (heliBadge) heliBadge.classList.remove('hidden');
-      if (heliProgWrap && heliProgBar) {
-        heliProgWrap.classList.remove('hidden');
-        const pct = Math.min(100, Math.max(0, Math.round(((gameState.heli.duration - gameState.heli.timer) / Math.max(0.1, gameState.heli.duration)) * 100)));
-        heliProgBar.style.width = `${pct}%`;
-      }
-    } else {
-      heliTxt.textContent = 'Helicopter: Import';
-      if (heliBadge) heliBadge.classList.add('hidden');
-      if (heliProgWrap) heliProgWrap.classList.add('hidden');
-    }
+    updateTransitWidget({
+      active: gameState.heli.active,
+      timer: gameState.heli.timer,
+      duration: gameState.heli.duration,
+      statusElId: 'heliStatusText',
+      badgeElId: 'heliFlyBadge',
+      wrapElId: 'heliProgressWrap',
+      barElId: 'heliProgressBar',
+      activeText: `Flying (${Math.ceil(gameState.heli.timer)}s)`,
+      idleText: 'Helicopter: Import'
+    });
   }
 
   function updatePauseButtonUI() {

@@ -13,7 +13,8 @@ Guidelines for AI coding agents and contributors working on **Lagoon Frenzy: Gon
   - `src/save-sanitizer.js` — Save schema validation (`sanitizeProfile`, `sanitizeSession`), HTML escaping (`escapeHtml`), and `TextEncoder`/`TextDecoder` Base64 codec (`window.LagoonSave` / `module.exports`).
   - `src/audio.js` — Procedural Web Audio API synthesizer (`window.LagoonAudio` / `module.exports`) with separate SFX/BGM gain buses and visibility suspension.
   - `src/webgl-backdrop.js` — Optional Three.js WebGL ocean shader, caustic ripples, and context-loss handling (`window.LagoonWebGL` / `module.exports`).
-  - `src/game.js` — Fixed-timestep (`1/60s`) simulation loop, 2D Canvas renderer, touch-swipe input, bear telegraphing, Coast Guard soft-lock rescue, and UI controllers.
+  - `src/renderer.js` — Modular 2D Canvas pond, factory, entity, and VFX renderer (`window.LagoonRenderer` / `module.exports`).
+  - `src/game.js` — Fixed-timestep (`1/60s`) simulation loop, touch-swipe input, bear telegraphing, Coast Guard soft-lock rescue, and UI controllers.
   - `assets/` — Original copyright-free 2.5D sprites and painted backdrops.
   - `demo/preview.gif` — Embedded README gameplay preview.
   - `tests/smoke.mjs` — Deterministic Node integrity, DOM-wiring, and security regression suite.

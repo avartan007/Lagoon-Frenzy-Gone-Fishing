@@ -270,4 +270,11 @@ test('UX, simulation, and WCAG gap regressions stay fixed', () => {
   assert.ok(gameSrc.includes('backdrop.dispose()'), 'Missing WebGL backdrop.dispose() on beforeunload');
 });
 
+test('renderer.js exports modular 2D Canvas drawing helpers', () => {
+  const renderer = require(path.join(ROOT, 'src', 'renderer.js'));
+  assert.equal(typeof renderer.drawPondScene, 'function');
+  assert.equal(typeof renderer.drawCanvasLabel, 'function');
+  assert.equal(typeof renderer.drawPricePill, 'function');
+});
+
 console.log(`\nSmoke suite finished: ${passed} checks passed.`);

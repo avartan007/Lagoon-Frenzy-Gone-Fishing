@@ -38,7 +38,8 @@ An open-source, zero-database 2000s-style aquatic time-management & tycoon game 
 │   ├── save-sanitizer.js   # Save schema sanitizer, HTML escaping & UTF-8 Base64 codec
 │   ├── audio.js            # Procedural Web Audio synthesizer (separate SFX & BGM buses)
 │   ├── webgl-backdrop.js   # Optional Three.js WebGL 3D ocean shader & ripple backdrop
-│   └── game.js             # Fixed-timestep loop, 2D Canvas renderer, GSAP HUD & input
+│   ├── renderer.js         # Modular 2D Canvas pond, entity, factory & VFX renderer
+│   └── game.js             # Fixed-timestep loop, simulation, GSAP HUD & input
 ├── assets/                 # Original 2.5D sprites & painted tropical backdrops
 ├── demo/preview.gif        # Gameplay preview
 ├── tests/smoke.mjs         # Deterministic Node integrity, DOM-wiring & security suite
