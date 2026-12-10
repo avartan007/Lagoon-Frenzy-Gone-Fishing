@@ -259,4 +259,15 @@ test('security hardening invariants hold in index.html, vercel.json, and CI work
   }
 });
 
+test('UX, simulation, and WCAG gap regressions stay fixed', () => {
+  assert.ok(!/<button\s+id=["']btnBoatMarket["']/.test(html), 'btnBoatMarket should not be a nested <button> inside role="button"');
+  assert.ok(!/<button\s+id=["']btnHelicopterImport["']/.test(html), 'btnHelicopterImport should not be a nested <button> inside role="button"');
+  assert.ok(!html.includes('backdrop-blur-xs'), 'Invalid Tailwind v3 class backdrop-blur-xs found in index.html');
+  assert.ok(gameSrc.includes('function completeBoatArrival()'), 'Missing direct completeBoatArrival helper');
+  assert.ok(gameSrc.includes('function completeHeliArrival()'), 'Missing direct completeHeliArrival helper');
+  assert.ok(gameSrc.includes('let pausedBeforeModal = false;'), 'Missing pausedBeforeModal preservation');
+  assert.ok(gameSrc.includes('function syncProfileVisualsAndAudio()'), 'Missing syncProfileVisualsAndAudio helper');
+  assert.ok(gameSrc.includes('backdrop.dispose()'), 'Missing WebGL backdrop.dispose() on beforeunload');
+});
+
 console.log(`\nSmoke suite finished: ${passed} checks passed.`);

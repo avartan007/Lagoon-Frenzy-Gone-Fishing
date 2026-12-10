@@ -558,7 +558,7 @@
       if (!parsed || (!parsed.profile && !parsed.playerName)) throw new Error('Invalid save format');
       const newProf = parsed.profile || parsed;
       profile = sanitizeProfile(newProf, window.LagoonData);
-      sfx.configure(profile.audio);
+      syncProfileVisualsAndAudio();
       saveProfile();
 
       if (parsed.session) {
@@ -1051,13 +1051,7 @@
     if (gameState.boat.active) {
       gameState.boat.timer -= dt;
       if (gameState.boat.timer <= 0) {
-        gameState.boat.active = false;
-        gameState.coins += gameState.boat.pendingCoins;
-        sfx.coin();
-        showToast(`Speedboat returned from market with +$${gameState.boat.pendingCoins}!`);
-        gameState.boat.pendingCoins = 0;
-        updatePondHud();
-        checkLevelGoals();
+        completeBoatArrival();
       }
     }
 
@@ -1065,19 +1059,7 @@
     if (gameState.heli.active) {
       gameState.heli.timer -= dt;
       if (gameState.heli.timer <= 0) {
-        gameState.heli.active = false;
-        const k = gameState.heli.pendingItem;
-        const q = gameState.heli.pendingQty;
-        if (k && q > 0) {
-          gameState.warehouse[k] = (gameState.warehouse[k] || 0) + q;
-          gameState.harvestedTotals[k] = (gameState.harvestedTotals[k] || 0) + q;
-          sfx.pop(2);
-          showToast(`Helicopter delivered +${q} ${ITEMS_DATA[k].name} to Warehouse!`);
-        }
-        gameState.heli.pendingItem = null;
-        gameState.heli.pendingQty = 0;
-        updatePondHud();
-        checkLevelGoals();
+        completeHeliArrival();
       }
     }
 
@@ -2200,6 +2182,10 @@
       btn.disabled = disabled;
       btn.classList.toggle('disabled', disabled);
     });
+    const btnPellet = document.getElementById('btnPelletWell');
+    if (btnPellet) btnPellet.disabled = gameState.coins < 5;
+    const btnMackerel = document.getElementById('btnDolphinMackerel');
+    if (btnMackerel) btnMackerel.disabled = gameState.coins < 60;
 
     const used = getWarehouseUsed();
     const cap = getWarehouseCapacity();
@@ -2370,10 +2356,56 @@
   }
 
   let lastFocusedBeforeModal = null;
+  let pausedBeforeModal = false;
+
+  function completeBoatArrival() {
+    if (!gameState.boat.active) return;
+    const earned = gameState.boat.pendingCoins;
+    gameState.boat.active = false;
+    gameState.boat.timer = 0;
+    gameState.boat.pendingCoins = 0;
+    gameState.coins += earned;
+    sfx.coin();
+    showToast(`Speedboat returned from market with +$${earned}!`);
+    updatePondHud();
+    checkLevelGoals();
+  }
+
+  function completeHeliArrival() {
+    if (!gameState.heli.active) return;
+    const k = gameState.heli.pendingItem;
+    const q = gameState.heli.pendingQty;
+    gameState.heli.active = false;
+    gameState.heli.timer = 0;
+    gameState.heli.pendingItem = null;
+    gameState.heli.pendingQty = 0;
+    if (k && q > 0 && ITEMS_DATA[k]) {
+      gameState.warehouse[k] = (gameState.warehouse[k] || 0) + q;
+      gameState.harvestedTotals[k] = (gameState.harvestedTotals[k] || 0) + q;
+      sfx.pop(2);
+      showToast(`Helicopter delivered +${q} ${ITEMS_DATA[k].name} to Warehouse!`);
+    }
+    updatePondHud();
+    checkLevelGoals();
+  }
+
+  function syncProfileVisualsAndAudio() {
+    sfx.configure(profile.audio);
+    updateAudioButtonUI();
+    const ambLabels = { day: 'Day', sunset: 'Sunset', night: 'Night' };
+    const ambLbl = document.getElementById('ambienceLabel');
+    if (ambLbl) ambLbl.textContent = ambLabels[profile.ambience || 'day'] || 'Day';
+    if (backdrop) {
+      backdrop.setEnabled(profile.graphics?.webglWater !== false);
+      backdrop.setAmbience(profile.ambience || 'day', true);
+    }
+    if (gameState.screen === 'pond') drawPondScene();
+  }
 
   function showModal(title, htmlContent) {
     if (!isModalOpen()) {
       lastFocusedBeforeModal = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      pausedBeforeModal = gameState.paused;
     }
     gameState.paused = true;
     document.getElementById('modalTitle').textContent = title;
@@ -2395,8 +2427,9 @@
     const finishClose = () => {
       if (overlay) overlay.classList.add('hidden');
       if (!gameState.levelCompleteTriggered) {
-        gameState.paused = false;
+        gameState.paused = pausedBeforeModal;
       }
+      pausedBeforeModal = false;
       updatePauseButtonUI();
       updatePondHud();
       if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
@@ -2430,7 +2463,7 @@
     const activeTransitBanner = gameState.boat.active ? `
       <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-emerald-900/95 border-2 border-yellow-300 text-white">
         <div class="text-xs sm:text-sm font-extrabold">
-          Speedboat is sailing to market — arrives in <b>${Math.ceil(gameState.boat.timer)}s</b> with <b>+$${gameState.boat.pendingCoins}</b>.
+          Speedboat is sailing to market — arrives in <b>${escapeHtml(Math.ceil(gameState.boat.timer))}s</b> with <b>+$${escapeHtml(gameState.boat.pendingCoins)}</b>.
         </div>
         <button id="btnInstantBoatReturn" type="button" ${gameState.coins < 25 ? 'disabled' : ''} class="glossy-amber-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold">
           Instant Return ($25)
@@ -2532,9 +2565,8 @@
     modalBody.querySelector('#btnInstantBoatReturn')?.addEventListener('click', () => {
       if (gameState.coins < 25 || !gameState.boat.active) return;
       gameState.coins -= 25;
-      gameState.boat.timer = 0.05;
-      updatePondSimulation(0.1);
-      openBoatMarketModal();
+      completeBoatArrival();
+      if (!gameState.levelCompleteTriggered) openBoatMarketModal();
     });
     modalBody.querySelector('#btnModalBoatUpgCoin')?.addEventListener('click', () => {
       if (performEquipmentUpgrade('boatLevel', 'coins')) openBoatMarketModal();
@@ -2596,7 +2628,7 @@
     const activeFlightBanner = gameState.heli.active ? `
       <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-amber-900/95 border-2 border-yellow-300 text-white">
         <div class="text-xs sm:text-sm font-extrabold">
-          Helicopter in flight delivering <b>x${gameState.heli.pendingQty} ${ITEMS_DATA[gameState.heli.pendingItem]?.name || ''}</b> — lands in <b>${Math.ceil(gameState.heli.timer)}s</b>.
+          Helicopter in flight delivering <b>x${escapeHtml(gameState.heli.pendingQty)} ${escapeHtml(ITEMS_DATA[gameState.heli.pendingItem]?.name || '')}</b> — lands in <b>${escapeHtml(Math.ceil(gameState.heli.timer))}s</b>.
         </div>
         <button id="btnInstantHeliLand" type="button" ${gameState.coins < 20 ? 'disabled' : ''} class="glossy-green-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold">
           Instant Delivery ($20)
@@ -2657,9 +2689,8 @@
     modalBody.querySelector('#btnInstantHeliLand')?.addEventListener('click', () => {
       if (gameState.coins < 20 || !gameState.heli.active) return;
       gameState.coins -= 20;
-      gameState.heli.timer = 0.05;
-      updatePondSimulation(0.1);
-      openHelicopterModal();
+      completeHeliArrival();
+      if (!gameState.levelCompleteTriggered) openHelicopterModal();
     });
     modalBody.querySelector('#btnModalHeliUpgCoin')?.addEventListener('click', () => {
       if (performEquipmentUpgrade('heliLevel', 'coins')) openHelicopterModal();
@@ -3012,8 +3043,7 @@
     });
     body.querySelector('#btnResetProfile')?.addEventListener('click', () => {
       profile = JSON.parse(JSON.stringify(DEFAULT_PROFILE));
-      sfx.configure(profile.audio);
-      updateAudioButtonUI();
+      syncProfileVisualsAndAudio();
       clearSavedSession();
       saveProfile();
       showToast('Local save profile reset to Island 1.');
@@ -3029,10 +3059,10 @@
     showModal('Pond Victory!', `
       <div class="flex flex-col items-center text-center gap-3 py-2">
         <div id="victoryMedalIcon" class="text-5xl inline-block">${medalIcon}</div>
-        <h4 class="text-2xl font-extrabold text-[#261403]">Island ${gameState.currentLevelNum} Complete — ${medal} Medal!</h4>
-        <p class="text-sm font-medium text-[#5a340b]">Your Time: <b>${formatTime(gameState.elapsedTime)}</b> (Gold Target: ${formatTime(gameState.goldTargetTime)})</p>
+        <h4 class="text-2xl font-extrabold text-[#261403]">Island ${escapeHtml(gameState.currentLevelNum)} Complete — ${escapeHtml(medal)} Medal!</h4>
+        <p class="text-sm font-medium text-[#5a340b]">Your Time: <b>${escapeHtml(formatTime(gameState.elapsedTime))}</b> (Gold Target: ${escapeHtml(formatTime(gameState.goldTargetTime))})</p>
         <div class="px-4 py-2 rounded-full bg-amber-300 border-2 border-amber-600 font-extrabold text-[#261403]">
-          +${bonusStars} Career Stars Earned (Total: ${profile.stars} Stars)
+          +${escapeHtml(bonusStars)} Career Stars Earned (Total: ${escapeHtml(profile.stars)} Stars)
         </div>
         <div class="flex flex-wrap items-center justify-center gap-3 mt-2">
           <button id="btnWinMap" type="button" class="glossy-blue-btn px-5 py-2.5 rounded-full text-sm font-extrabold">Island Map</button>
@@ -3278,6 +3308,7 @@
     });
     window.addEventListener('beforeunload', () => {
       if (gameState.screen === 'pond' && !gameState.levelCompleteTriggered) saveActiveSession(false);
+      if (backdrop) backdrop.dispose();
     });
 
     const canvasEl = document.getElementById('gameCanvas');
