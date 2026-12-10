@@ -4,6 +4,18 @@ All notable changes to **Lagoon Frenzy: Gone Fishing** are documented in this fi
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- Optional Three.js WebGL 3D ocean shader backdrop with interactive ripple forwarding and WebGL context-loss handling (`src/webgl-backdrop.js`), plus GSAP HUD/modal motion choreography.
+- Fixed-timestep (`1/60s`) simulation loop, `visibilitychange` auto-pause and audio suspension, swipe collection trail ribbon, and hover target ring.
+- Dedicated save schema sanitizer, HTML escaping helper, and `TextEncoder`/`TextDecoder` Base64 codec (`src/save-sanitizer.js`).
+- `Content-Security-Policy`, `X-Frame-Options: DENY`, and `Permissions-Policy` headers in `vercel.json`, plus SHA-512 SRI hashes on Three.js and GSAP CDN scripts.
+
+### Changed
+- Pinned GitHub Actions in `.github/workflows/ci.yml` to immutable 40-character commit SHAs.
+- Expanded `tests/smoke.mjs` to 16 deterministic checks covering WebGL backdrop exports, audio suspension, save sanitization, CSP/SRI invariants, and SHA-pinned CI actions.
+
 ## [2.1.0] - 2026-12-02
 
 ### Added

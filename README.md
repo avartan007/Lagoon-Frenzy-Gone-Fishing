@@ -31,20 +31,22 @@ An open-source, zero-database 2000s-style aquatic time-management & tycoon game 
 ## Architecture (Zero-Build, Zero-Database)
 
 ```text
-├── index.html          # Semantic shell, SVG icon sprite sheet, HUD & modals
+├── index.html              # Semantic shell, SVG icon sprite sheet, HUD & modals
 ├── src/
-│   ├── styles.css      # Design tokens, responsive HUD, safe-area & a11y rules
-│   ├── data.js         # Animals, items, 7 factories, 5-tier upgrades, 36 levels
-│   ├── audio.js        # Procedural Web Audio synthesizer (separate SFX & BGM buses)
-│   └── game.js         # Simulation loop, 2D Canvas renderer, touch/keyboard input
-├── assets/             # Original 2.5D sprites & painted tropical backdrops
-├── demo/preview.gif    # Gameplay preview
-├── tests/smoke.mjs     # Deterministic Node integrity & DOM-wiring smoke suite
-├── vercel.json         # Static hosting cache & security headers
-└── package.json        # Dev server & test scripts
+│   ├── styles.css          # Design tokens, responsive HUD, safe-area & a11y rules
+│   ├── data.js             # Animals, items, 7 factories, 5-tier upgrades, 36 levels
+│   ├── save-sanitizer.js   # Save schema sanitizer, HTML escaping & UTF-8 Base64 codec
+│   ├── audio.js            # Procedural Web Audio synthesizer (separate SFX & BGM buses)
+│   ├── webgl-backdrop.js   # Optional Three.js WebGL 3D ocean shader & ripple backdrop
+│   └── game.js             # Fixed-timestep loop, 2D Canvas renderer, GSAP HUD & input
+├── assets/                 # Original 2.5D sprites & painted tropical backdrops
+├── demo/preview.gif        # Gameplay preview
+├── tests/smoke.mjs         # Deterministic Node integrity, DOM-wiring & security suite
+├── vercel.json             # Static hosting cache, CSP & security headers
+└── package.json            # Dev server & test scripts
 ```
 
-All career progress, audio settings, and live mid-level checkpoints (auto-saved every `3.5s`) are stored strictly in client-side `localStorage`, with portable Base64 cross-device save codes and `.json` backup export/import.
+All career progress, audio settings, and live mid-level checkpoints (auto-saved every `3.5s`) are stored strictly in client-side `localStorage`, with schema-validated Base64 cross-device save codes and `.json` backup export/import.
 
 ## Local Development & Verification
 
