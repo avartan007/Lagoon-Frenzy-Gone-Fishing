@@ -15,6 +15,7 @@
   } = window.LagoonData;
 
   const { SoundEngine } = window.LagoonAudio;
+  const { escapeHtml, encodeSaveBundle, decodeSaveBundle, sanitizeProfile, sanitizeSession } = window.LagoonSave;
   const BackdropRenderer = window.LagoonWebGL ? window.LagoonWebGL.BackdropRenderer : null;
 
   // --- 0. PRELOAD ILLUSTRATED 2.5D SPRITES & BACKDROP ---
@@ -49,15 +50,7 @@
       const raw = localStorage.getItem(SAVE_PROFILE_KEY) || localStorage.getItem(LEGACY_PROFILE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        profile = Object.assign({}, DEFAULT_PROFILE, parsed);
-        if (profile.playerName === "Scarlett's Cove") {
-          profile.playerName = "Captain Marina's Cove";
-        }
-        profile.upgrades = Object.assign({}, DEFAULT_PROFILE.upgrades, parsed.upgrades || {});
-        profile.audio = Object.assign({}, DEFAULT_PROFILE.audio, parsed.audio || {});
-        profile.graphics = Object.assign({}, DEFAULT_PROFILE.graphics, parsed.graphics || {});
-        profile.awards = Object.assign({}, parsed.awards || {});
-        profile.levelMedals = Object.assign({}, parsed.levelMedals || {});
+        profile = sanitizeProfile(parsed, window.LagoonData);
       }
     } catch (_) {}
     sfx.configure(profile.audio);
@@ -436,7 +429,7 @@
       const raw = localStorage.getItem(SAVE_SESSION_KEY) || localStorage.getItem(LEGACY_SESSION_KEY);
       if (!raw) return null;
       const data = JSON.parse(raw);
-      return data && data.currentLevelNum ? data : null;
+      return sanitizeSession(data, window.LagoonData);
     } catch (_) {
       return null;
     }
@@ -556,29 +549,25 @@
       profile,
       session: getSavedSessionMetadata()
     };
-    return btoa(unescape(encodeURIComponent(JSON.stringify(bundle))));
+    return encodeSaveBundle(bundle);
   }
 
   function importSaveBundleString(str) {
     try {
-      const clean = str.trim();
-      const parsed = clean.startsWith('{')
-        ? JSON.parse(clean)
-        : JSON.parse(decodeURIComponent(escape(atob(clean))));
+      const parsed = decodeSaveBundle(str);
       if (!parsed || (!parsed.profile && !parsed.playerName)) throw new Error('Invalid save format');
       const newProf = parsed.profile || parsed;
-      profile = Object.assign({}, DEFAULT_PROFILE, newProf);
-      profile.upgrades = Object.assign({}, DEFAULT_PROFILE.upgrades, newProf.upgrades || {});
-      profile.audio = Object.assign({}, DEFAULT_PROFILE.audio, newProf.audio || {});
-      profile.awards = Object.assign({}, newProf.awards || {});
-      profile.levelMedals = Object.assign({}, newProf.levelMedals || {});
+      profile = sanitizeProfile(newProf, window.LagoonData);
       sfx.configure(profile.audio);
       saveProfile();
 
-      if (parsed.session && parsed.session.currentLevelNum) {
-        const sStr = JSON.stringify(parsed.session);
-        localStorage.setItem(SAVE_SESSION_KEY, sStr);
-        localStorage.setItem(LEGACY_SESSION_KEY, sStr);
+      if (parsed.session) {
+        const cleanSession = sanitizeSession(parsed.session, window.LagoonData);
+        if (cleanSession) {
+          const sStr = JSON.stringify(cleanSession);
+          localStorage.setItem(SAVE_SESSION_KEY, sStr);
+          localStorage.setItem(LEGACY_SESSION_KEY, sStr);
+        }
       }
       updateContinueButtonsUI();
       updateTitleAndMapUI();
@@ -2731,8 +2720,8 @@
         <div class="flex flex-wrap items-center justify-between gap-2 bg-[#e6c88a] p-3.5 rounded-xl border-2 border-[#8c5d25]">
           <span class="font-extrabold text-[#261403] text-xs sm:text-sm">Upgrade your Speedboat, Helicopter, Warehouse & Feeder using ${inPond ? 'Pond Coins or ' : ''}Career Stars.</span>
           <div class="flex items-center gap-2">
-            ${inPond ? `<span class="px-3 py-1 rounded-full bg-[#3d2105] text-[#ffef7a] font-extrabold text-xs">$${gameState.coins}</span>` : ''}
-            <span class="px-3.5 py-1 rounded-full bg-[#0284c7] text-[#fef047] font-extrabold text-xs sm:text-sm">${profile.stars} Stars</span>
+            ${inPond ? `<span class="px-3 py-1 rounded-full bg-[#3d2105] text-[#ffef7a] font-extrabold text-xs">$${escapeHtml(gameState.coins)}</span>` : ''}
+            <span class="px-3.5 py-1 rounded-full bg-[#0284c7] text-[#fef047] font-extrabold text-xs sm:text-sm">${escapeHtml(profile.stars)} Stars</span>
           </div>
         </div>
         <div class="flex flex-col gap-2.5">${rows}</div>
@@ -2756,9 +2745,9 @@
     if (gameState.screen === 'pond' && !gameState.levelCompleteTriggered) saveActiveSession(false);
     const snap = getSavedSessionMetadata();
     const saveCode = exportSaveBundleString();
-    const savedTimeStr = snap && snap.savedAt ? new Date(snap.savedAt).toLocaleTimeString() : 'None';
+    const savedTimeStr = escapeHtml(snap && snap.savedAt ? new Date(snap.savedAt).toLocaleTimeString() : 'None');
     const checkpointDesc = snap
-      ? `<b>${snap.mode === 'endless' ? 'Endless Pond' : `Island ${snap.currentLevelNum}`}</b> • Timer: <b>${formatTime(snap.elapsedTime)}</b> • Coins: <b>$${snap.coins}</b> • Animals: <b>${(snap.animals || []).length}</b> (Saved locally at ${savedTimeStr})`
+      ? `<b>${snap.mode === 'endless' ? 'Endless Pond' : `Island ${escapeHtml(snap.currentLevelNum)}`}</b> • Timer: <b>${escapeHtml(formatTime(snap.elapsedTime))}</b> • Coins: <b>$${escapeHtml(snap.coins)}</b> • Animals: <b>${escapeHtml((snap.animals || []).length)}</b> (Saved locally at ${savedTimeStr})`
       : 'No active mid-level pond checkpoint yet. Start any island and your pond state saves automatically.';
 
     showModal('Client-Side Save & Continue Manager', `
@@ -2772,7 +2761,7 @@
             <div class="flex flex-wrap items-center gap-2">
               ${gameState.screen === 'pond' ? `<button id="btnManualSaveNow" type="button" class="glossy-green-btn px-3.5 py-1.5 rounded-xl text-xs font-extrabold">Save Checkpoint Now</button>` : ''}
               <button id="btnResumeCheckpointNow" type="button" class="glossy-amber-btn px-3.5 py-1.5 rounded-xl text-xs font-extrabold">
-                ${snap ? 'Resume Saved Checkpoint' : `Play Island ${profile.unlockedLevel || 1}`}
+                ${snap ? 'Resume Saved Checkpoint' : `Play Island ${escapeHtml(profile.unlockedLevel || 1)}`}
               </button>
             </div>
           </div>
@@ -2782,7 +2771,7 @@
           <div class="font-extrabold text-[#261403]">Cross-Device Save Code (Laptop, iPad & Mobile)</div>
           <p class="text-xs text-[#5a340b]">Copy this Base64 save string to transfer unlocked islands, stars, upgrades, and your mid-level checkpoint to another device:</p>
           <div class="flex items-center gap-2">
-            <input id="saveCodeOutput" type="text" readonly value="${saveCode}" aria-label="Exported save code" class="flex-1 px-3 py-1.5 rounded-lg border-2 border-[#8c5a20] bg-[#fff8e7] text-[#261403] text-xs font-mono" />
+            <input id="saveCodeOutput" type="text" readonly value="${escapeHtml(saveCode)}" aria-label="Exported save code" class="flex-1 px-3 py-1.5 rounded-lg border-2 border-[#8c5a20] bg-[#fff8e7] text-[#261403] text-xs font-mono" />
             <button id="btnCopySaveCode" type="button" class="glossy-blue-btn px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap">Copy Code</button>
           </div>
           <div class="flex items-center gap-2 mt-1">

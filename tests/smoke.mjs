@@ -193,4 +193,70 @@ test('game.js implements fixed-timestep loop, visibilitychange auto-pause, swipe
   assert.ok(gameSrc.includes("querySelectorAll('.island-card')"), 'Missing GSAP island-card stagger choreography');
 });
 
+test('save-sanitizer.js rejects untrusted markup in numeric fields and round-trips Unicode save bundles', () => {
+  const save = require(path.join(ROOT, 'src', 'save-sanitizer.js'));
+  assert.equal(save.escapeHtml('<b>"x" & \'y\'</b>'), '&lt;b&gt;&quot;x&quot; &amp; &#39;y&#39;&lt;/b&gt;');
+
+  const dirtyProfile = save.sanitizeProfile({
+    playerName: 'Captain 🌊',
+    stars: '<b>999</b>',
+    unlockedLevel: '<i>36</i>',
+    ambience: 'invalid_mode',
+    upgrades: { boatLevel: 99, warehouseLevel: 'bad', evilKey: 5 },
+    levelMedals: { 1: 'Gold', 2: '<b>Hacked</b>', 999: 'Gold' },
+    awards: { first_catch: true, unknown_award: true }
+  }, data);
+  assert.equal(dirtyProfile.playerName, 'Captain 🌊');
+  assert.equal(dirtyProfile.stars, data.DEFAULT_PROFILE.stars);
+  assert.equal(dirtyProfile.unlockedLevel, data.DEFAULT_PROFILE.unlockedLevel);
+  assert.equal(dirtyProfile.ambience, 'day');
+  assert.equal(dirtyProfile.upgrades.boatLevel, 5);
+  assert.equal(dirtyProfile.upgrades.warehouseLevel, 1);
+  assert.equal('evilKey' in dirtyProfile.upgrades, false);
+  assert.deepEqual(dirtyProfile.levelMedals, { 1: 'Gold' });
+  assert.deepEqual(dirtyProfile.awards, { first_catch: true });
+
+  assert.equal(save.sanitizeSession({ currentLevelNum: '<b>1</b>', coins: '<b>500</b>' }, data), null);
+  const cleanSession = save.sanitizeSession({
+    mode: 'career',
+    currentLevelNum: 3,
+    coins: '<b>500</b>',
+    warehouse: { red_caviar: 4, fake_item: 99 },
+    boat: { active: true, pendingCoins: '<b>100</b>', timer: 5, duration: 8 },
+    heli: { active: true, pendingItem: 'butter', pendingQty: '<b>2</b>', timer: 3, duration: 6 }
+  }, data);
+  assert.equal(cleanSession.currentLevelNum, 3);
+  assert.equal(cleanSession.coins, 250);
+  assert.deepEqual(cleanSession.warehouse, { red_caviar: 4 });
+  assert.equal(cleanSession.boat.pendingCoins, 0);
+  assert.equal(cleanSession.heli.pendingQty, 0);
+
+  const encoded = save.encodeSaveBundle({ profile: dirtyProfile, session: cleanSession });
+  const decoded = save.decodeSaveBundle(encoded);
+  assert.equal(decoded.profile.playerName, 'Captain 🌊');
+  assert.equal(decoded.session.currentLevelNum, 3);
+  assert.ok(!gameSrc.includes('unescape(') && !gameSrc.includes('escape(atob('), 'Deprecated escape/unescape should not appear in src/game.js');
+});
+
+test('security hardening invariants hold in index.html, vercel.json, and CI workflow', () => {
+  const vercelCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
+  const globalHeaders = vercelCfg.headers.find((h) => h.source === '/(.*)')?.headers || [];
+  const headerMap = Object.fromEntries(globalHeaders.map((h) => [h.key, h.value]));
+  assert.ok(headerMap['Content-Security-Policy']?.includes("frame-ancestors 'none'"), 'Missing CSP frame-ancestors in vercel.json');
+  assert.equal(headerMap['X-Frame-Options'], 'DENY');
+  assert.equal(headerMap['X-Content-Type-Options'], 'nosniff');
+  assert.equal(headerMap['Referrer-Policy'], 'strict-origin-when-cross-origin');
+
+  assert.ok(/three\.min\.js["'][^>]*integrity=["']sha512-/.test(html), 'Missing SHA-512 SRI hash on three.min.js');
+  assert.ok(/gsap\.min\.js["'][^>]*integrity=["']sha512-/.test(html), 'Missing SHA-512 SRI hash on gsap.min.js');
+  assert.ok(!/<script\b(?![^>]*\bsrc=)[^>]*>/i.test(html), 'Unexpected inline <script> block in index.html');
+
+  const ciYml = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
+  const usesLines = [...ciYml.matchAll(/uses:\s*([^\s#]+)/g)].map((m) => m[1]);
+  assert.ok(usesLines.length >= 2, 'Expected GitHub Action uses entries in ci.yml');
+  for (const ref of usesLines) {
+    assert.match(ref, /@[0-9a-f]{40}$/, `CI action not pinned to 40-char SHA: ${ref}`);
+  }
+});
+
 console.log(`\nSmoke suite finished: ${passed} checks passed.`);
