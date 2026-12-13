@@ -4,7 +4,7 @@
 
   function drawCanvasLabel(ctx, x, y, text, textColor = '#ffffff', fontSize = 11, badgeColor = 'rgba(20, 36, 58, 0.88)') {
     ctx.save();
-    ctx.font = `800 ${fontSize}px "Plus Jakarta Sans", "Inter", sans-serif`;
+    ctx.font = `800 ${fontSize}px "Nunito", -apple-system, BlinkMacSystemFont, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const metrics = ctx.measureText(text);
@@ -47,7 +47,7 @@
     ctx.stroke();
 
     ctx.fillStyle = affordable ? '#fff8b8' : '#cbd5e1';
-    ctx.font = `800 ${small ? 10.5 : 11.5}px "Plus Jakarta Sans", "Inter", sans-serif`;
+    ctx.font = `800 ${small ? 10.5 : 11.5}px "Nunito", -apple-system, BlinkMacSystemFont, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, x, y + 0.5);
@@ -223,7 +223,7 @@
           ctx.drawImage(facImg, b.x - sprW / 2, b.y - sprH * 0.62 + bounceY, sprW, sprH);
         }
 
-        const headerText = isReady ? `▶ READY • ${b.shortName} Lv.${b.level}` : `${b.shortName} Lv.${b.level}`;
+        const headerText = isReady ? `READY: ${b.shortName} Lv.${b.level}` : `${b.shortName} Lv.${b.level}`;
         drawCanvasLabel(ctx, b.x, b.y - sprH * 0.58, headerText, isReady ? '#dcfce7' : '#ffef7a', 10.5, isReady ? '#15803d' : b.roofColor);
 
         if (b.busy) {
@@ -270,7 +270,7 @@
       ctx.lineWidth = 2.5;
       ctx.strokeStyle = '#ef4444';
       ctx.stroke();
-      drawCanvasLabel(ctx, warn.x, warn.y - 24, `Bear Splash ${warn.timer.toFixed(1)}s!`, '#fecaca', 10.5, 'rgba(127, 29, 29, 0.92)');
+      drawCanvasLabel(ctx, warn.x, warn.y - 24, `Bear Splash ${warn.timer.toFixed(1)}s`, '#fecaca', 10.5, 'rgba(127, 29, 29, 0.92)');
       ctx.restore();
     }
   }
@@ -358,7 +358,7 @@
         ctx.fill();
 
         if (a.hunger < 35) {
-          drawCanvasLabel(ctx, 0, -drawR * 0.68, data.foodType === 'mackerel' ? 'Hungry (Mackerel)!' : 'Hungry!', '#fef08a', 10);
+          drawCanvasLabel(ctx, 0, -drawR * 0.68, data.foodType === 'mackerel' ? 'Hungry (Mackerel)' : 'Hungry', '#fef08a', 10);
         }
       }
       ctx.restore();
@@ -461,7 +461,7 @@
         ctx,
         0,
         -36,
-        bear.caged ? 'Tap/Swipe to Store!' : `Cage (${bear.clicks}/${bear.maxClicks})`,
+        bear.caged ? 'Tap or swipe to store' : `Cage (${bear.clicks}/${bear.maxClicks})`,
         bear.caged ? '#bbf7d0' : '#fecaca',
         11
       );

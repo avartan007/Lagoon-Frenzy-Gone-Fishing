@@ -32,17 +32,25 @@ An open-source, zero-database 2000s-style aquatic time-management & tycoon game 
 
 ```text
 ├── index.html              # Semantic shell, SVG icon sprite sheet, HUD & modals
+├── guide.html              # Static zero-JS player guide, factory recipes & 6-Act almanac
+├── about.html              # Static zero-JS architecture, privacy guarantee & Q&A page
 ├── src/
+│   ├── tailwind.css        # Prebuilt Tailwind utility bundle (zero runtime CDN)
 │   ├── styles.css          # Design tokens, responsive HUD, safe-area & a11y rules
 │   ├── data.js             # Animals, items, 7 factories, 5-tier upgrades, 36 levels
 │   ├── save-sanitizer.js   # Save schema sanitizer, HTML escaping & UTF-8 Base64 codec
 │   ├── audio.js            # Procedural Web Audio synthesizer (separate SFX & BGM buses)
 │   ├── webgl-backdrop.js   # Optional Three.js WebGL 3D ocean shader & ripple backdrop
 │   ├── renderer.js         # Modular 2D Canvas pond, entity, factory & VFX renderer
-│   └── game.js             # Fixed-timestep loop, simulation, GSAP HUD & input
-├── assets/                 # Original 2.5D sprites & painted tropical backdrops
+│   ├── modals.js           # Accessible modal controllers (market, heli, upgrades, save, options)
+│   └── game.js             # Fixed-timestep loop, simulation, GSAP HUD, lazy Three.js & input
+├── scripts/dev-server.mjs  # Hardened zero-dependency local static HTTP server
+├── assets/                 # Original 2.5D WebP sprites, painted backdrops & PWA icons
 ├── demo/preview.gif        # Gameplay preview
 ├── tests/smoke.mjs         # Deterministic Node integrity, DOM-wiring & security suite
+├── manifest.webmanifest    # Installable PWA web app manifest
+├── robots.txt              # Search & AI crawler directives
+├── PERFORMANCE.md          # Core Web Vitals baseline & optimization audit log
 ├── vercel.json             # Static hosting cache, CSP & security headers
 └── package.json            # Dev server & test scripts
 ```

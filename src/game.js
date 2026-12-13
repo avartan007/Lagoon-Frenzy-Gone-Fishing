@@ -18,6 +18,7 @@
   const { escapeHtml, encodeSaveBundle, decodeSaveBundle, sanitizeProfile, sanitizeSession } = window.LagoonSave;
   const BackdropRenderer = window.LagoonWebGL ? window.LagoonWebGL.BackdropRenderer : null;
   const { drawPondScene: renderPondScene } = window.LagoonRenderer;
+  const { createModalController } = window.LagoonModals;
 
   // --- 0. PRELOAD ILLUSTRATED 2.5D SPRITES & BACKDROP ---
   const SPRITES = {};
@@ -43,8 +44,93 @@
 
   const sfx = new SoundEngine();
   let backdrop = null;
+  let threeLoadPromise = null;
+  const THREE_CDN_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js';
+  const THREE_CDN_INTEGRITY = 'sha512-vnmn/Qqn6aG0POAc9mIGzjq0IybrvxJXYDafNvp9JSnDGxeF3pbkSqLvf+YGd5ku63pT7sa/jxHn7/d0mU8+tA==';
+  const THREE_LOAD_TIMEOUT_MS = 10000;
+
+  function loadThreeJs() {
+    if (typeof window.THREE !== 'undefined') return Promise.resolve(true);
+    if (threeLoadPromise) return threeLoadPromise;
+    threeLoadPromise = new Promise((resolve) => {
+      let settled = false;
+      const script = document.createElement('script');
+      const finish = (ok) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (!ok) {
+          threeLoadPromise = null;
+          if (script.parentNode) script.parentNode.removeChild(script);
+        }
+        resolve(ok);
+      };
+      const timer = setTimeout(() => finish(false), THREE_LOAD_TIMEOUT_MS);
+      script.src = THREE_CDN_URL;
+      script.integrity = THREE_CDN_INTEGRITY;
+      script.crossOrigin = 'anonymous';
+      script.referrerPolicy = 'no-referrer';
+      script.async = true;
+      script.onload = () => finish(typeof window.THREE !== 'undefined');
+      script.onerror = () => finish(false);
+      document.head.appendChild(script);
+    });
+    return threeLoadPromise;
+  }
+
+  function ensureWebglBackdrop() {
+    if (!BackdropRenderer || profile.graphics?.webglWater === false) return;
+    if (backdrop) {
+      backdrop.setEnabled(true);
+      return;
+    }
+    const webglCanvas = document.getElementById('webglBackdrop');
+    if (!webglCanvas) return;
+    loadThreeJs().then((ok) => {
+      if (!ok || backdrop || profile.graphics?.webglWater === false) return;
+      const inst = new BackdropRenderer(webglCanvas);
+      if (inst.init()) {
+        backdrop = inst;
+        backdrop.setEnabled(true);
+        backdrop.setAmbience(profile.ambience || 'day', true);
+        const { w, h } = getPondCenterAndRadii();
+        backdrop.resize(w, h);
+        if (gameState.screen === 'pond') drawPondScene();
+      }
+    });
+  }
   const coinAnimProxy = { value: -1 };
   let lastComboShown = 0;
+  let storageWriteFailed = false;
+  let storageConflictDetected = false;
+
+  function updateAutoSaveBadge(state, text) {
+    const badge = document.getElementById('hudAutoSaveBadge');
+    if (!badge) return;
+    badge.classList.remove('text-[#bbf7d0]', 'text-[#fca5a5]', 'text-[#fde047]');
+    if (state === 'error') {
+      badge.textContent = text || 'Save Failed';
+      badge.classList.add('text-[#fca5a5]');
+      badge.title = 'Browser storage write failed (quota full or private browsing)';
+    } else if (state === 'conflict') {
+      badge.textContent = text || 'Tab Conflict';
+      badge.classList.add('text-[#fde047]');
+      badge.title = 'Another tab updated your save. Reload or Save manually to take over.';
+    } else {
+      badge.textContent = text || 'Auto-Saved';
+      badge.classList.add('text-[#bbf7d0]');
+      badge.title = 'Progress auto-saved locally';
+    }
+  }
+
+  function handleStorageWriteError(notify = false) {
+    const wasFailed = storageWriteFailed;
+    storageWriteFailed = true;
+    updateAutoSaveBadge('error', 'Save Failed');
+    if (!wasFailed || notify) {
+      showToast('Browser storage full or blocked — export a Save Code or .JSON backup.');
+    }
+  }
 
   function loadProfile() {
     try {
@@ -57,13 +143,18 @@
     sfx.configure(profile.audio);
   }
 
-  function saveProfile() {
+  function saveProfile(force = false) {
+    let ok = false;
     try {
-      const str = JSON.stringify(profile);
-      localStorage.setItem(SAVE_PROFILE_KEY, str);
-      localStorage.setItem(LEGACY_PROFILE_KEY, str);
-    } catch (_) {}
+      localStorage.setItem(SAVE_PROFILE_KEY, JSON.stringify(profile));
+      storageWriteFailed = false;
+      if (force) storageConflictDetected = false;
+      ok = true;
+    } catch (_) {
+      handleStorageWriteError(force);
+    }
     updateTitleAndMapUI();
+    return ok;
   }
 
   // --- 2. RUNTIME POND GAME STATE ---
@@ -164,15 +255,15 @@
       banner.classList.remove('opacity-0', '-translate-y-2');
       window.gsap.fromTo(
         banner,
-        { opacity: 0, y: -12, scale: 0.96 },
-        { opacity: 1, y: 0, scale: 1, duration: 0.24, ease: 'back.out(1.7)' }
+        { opacity: 0, y: -10, scale: 0.96 },
+        { opacity: 1, y: 0, scale: 1, duration: 0.22, ease: 'power3.out' }
       );
       banner._hideTimer = setTimeout(() => {
         window.gsap.to(banner, {
           opacity: 0,
-          y: -8,
-          duration: 0.26,
-          ease: 'power2.in',
+          y: -6,
+          duration: 0.2,
+          ease: 'power2.out',
           onComplete: () => banner.classList.add('opacity-0', '-translate-y-2')
         });
       }, 2500);
@@ -244,11 +335,11 @@
   function triggerGoldenFrenzy() {
     if (gameState.screen !== 'pond') return;
     if (gameState.frenzyActiveTimer > 0) {
-      showToast(`Golden Fever Frenzy active (${Math.ceil(gameState.frenzyActiveTimer)}s left)!`);
+      showToast(`Golden Fever Frenzy active (${Math.ceil(gameState.frenzyActiveTimer)}s left).`);
       return;
     }
     if (gameState.frenzyCharge < 100) {
-      showToast(`Charge Frenzy to 100% by collecting drops & caging bears (${Math.round(gameState.frenzyCharge)}%).`);
+      showToast(`Charge Frenzy to 100% by collecting drops and caging bears (${Math.round(gameState.frenzyCharge)}%).`);
       return;
     }
     gameState.frenzyCharge = 0;
@@ -258,9 +349,9 @@
     triggerHitStop(0.05);
     const { cx, cy } = getPondCenterAndRadii();
     spawnParticles(cx, cy, '#fde047', 22, 140);
-    addFloatingText(cx, cy - 30, '2X GOLDEN FEVER FRENZY! (12s)', '#fde047');
+    addFloatingText(cx, cy - 30, '2X Golden Fever Frenzy (12s)', '#fde047');
     addRipple(cx, cy, 145, 'rgba(250, 204, 21, 0.9)');
-    showToast('2X Golden Fever Frenzy activated! Fish produce 2.2x faster + $25 bonus per drop!');
+    showToast('2X Golden Fever Frenzy active — fish produce 2.2x faster with +$25 per drop.');
     updateFrenzyButtonUI();
   }
 
@@ -272,15 +363,15 @@
     if (gameState.frenzyActiveTimer > 0) {
       lbl.textContent = `FEVER ${Math.ceil(gameState.frenzyActiveTimer)}s`;
       btn.classList.add('frenzy-ready-glow');
-      if (fill) fill.style.width = `${Math.round((gameState.frenzyActiveTimer / 12) * 100)}%`;
+      if (fill) fill.style.transform = `scaleX(${Math.max(0, Math.min(1, gameState.frenzyActiveTimer / 12))})`;
     } else if (gameState.frenzyCharge >= 100) {
-      lbl.textContent = 'Frenzy READY!';
+      lbl.textContent = 'Frenzy Ready';
       btn.classList.add('frenzy-ready-glow');
-      if (fill) fill.style.width = '100%';
+      if (fill) fill.style.transform = 'scaleX(1)';
     } else {
       lbl.textContent = `Frenzy ${Math.round(gameState.frenzyCharge)}%`;
       btn.classList.remove('frenzy-ready-glow');
-      if (fill) fill.style.width = `${Math.round(gameState.frenzyCharge)}%`;
+      if (fill) fill.style.transform = `scaleX(${Math.max(0, Math.min(1, gameState.frenzyCharge / 100))})`;
     }
   }
 
@@ -290,7 +381,7 @@
       const aw = AWARDS_LIST.find((a) => a.id === awardId);
       if (aw) {
         sfx.fanfare();
-        showToast(`Award Unlocked: ${aw.title}!`);
+        showToast(`Award unlocked: ${aw.title}.`);
       }
       saveProfile();
     }
@@ -301,7 +392,7 @@
     if (!def) return false;
     const curLv = getUpgradeLevel(upgKey);
     if (curLv >= 5) {
-      showToast(`${def.name} is already at Maximum Level (Lv.5)!`);
+      showToast(`${def.name} is already at Maximum Level (Lv.5).`);
       return false;
     }
     if (currency === 'coins') {
@@ -345,8 +436,12 @@
   }
 
   // --- 5. MID-LEVEL CHECKPOINT SAVE / RESUME / PORTABLE CODE ---
-  function saveActiveSession(showNotification = false) {
+  function saveActiveSession(showNotification = false, force = false) {
     if (gameState.screen !== 'pond' || gameState.levelCompleteTriggered) return false;
+    if (storageConflictDetected && !force) {
+      updateAutoSaveBadge('conflict', 'Tab Conflict');
+      return false;
+    }
     try {
       const { w, h } = getPondCenterAndRadii();
       const snapshot = {
@@ -410,17 +505,17 @@
           activeOutput: b.activeOutput
         }))
       };
-      const str = JSON.stringify(snapshot);
-      localStorage.setItem(SAVE_SESSION_KEY, str);
-      localStorage.setItem(LEGACY_SESSION_KEY, str);
-      const badge = document.getElementById('hudAutoSaveBadge');
-      if (badge) badge.textContent = `Saved ${formatTime(gameState.elapsedTime)}`;
+      localStorage.setItem(SAVE_SESSION_KEY, JSON.stringify(snapshot));
+      storageWriteFailed = false;
+      if (force) storageConflictDetected = false;
+      updateAutoSaveBadge('ok', `Saved ${formatTime(gameState.elapsedTime)}`);
       if (showNotification) {
-        showToast(`Progress Saved! Island ${gameState.currentLevelNum} • ${formatTime(gameState.elapsedTime)} • $${gameState.coins}`);
+        showToast(`Progress saved: Island ${gameState.currentLevelNum}, ${formatTime(gameState.elapsedTime)}, $${gameState.coins}`);
       }
       updateContinueButtonsUI();
       return true;
     } catch (_) {
+      handleStorageWriteError(showNotification || force);
       return false;
     }
   }
@@ -534,7 +629,7 @@
     const mapContBtn = document.getElementById('btnMapContinueSaved');
     if (snap) {
       const modeTitle = snap.mode === 'endless' ? 'Endless Pond' : `Island ${snap.currentLevelNum}`;
-      if (lblEl) lblEl.textContent = `Continue ${modeTitle} (${formatTime(snap.elapsedTime)} • $${snap.coins})`;
+      if (lblEl) lblEl.textContent = `Continue ${modeTitle} (${formatTime(snap.elapsedTime)} | $${snap.coins})`;
       if (mapContBtn) mapContBtn.textContent = `Resume ${modeTitle} (${formatTime(snap.elapsedTime)})`;
     } else {
       const nextLv = profile.unlockedLevel || 1;
@@ -553,30 +648,50 @@
     return encodeSaveBundle(bundle);
   }
 
-  function importSaveBundleString(str) {
+  function parseSaveBundleString(str) {
     try {
       const parsed = decodeSaveBundle(str);
-      if (!parsed || (!parsed.profile && !parsed.playerName)) throw new Error('Invalid save format');
-      const newProf = parsed.profile || parsed;
-      profile = sanitizeProfile(newProf, window.LagoonData);
-      syncProfileVisualsAndAudio();
-      saveProfile();
-
-      if (parsed.session) {
-        const cleanSession = sanitizeSession(parsed.session, window.LagoonData);
-        if (cleanSession) {
-          const sStr = JSON.stringify(cleanSession);
-          localStorage.setItem(SAVE_SESSION_KEY, sStr);
-          localStorage.setItem(LEGACY_SESSION_KEY, sStr);
-        }
-      }
-      updateContinueButtonsUI();
-      updateTitleAndMapUI();
-      return true;
+      if (!parsed || (!parsed.profile && !parsed.playerName)) return null;
+      const cleanProfile = sanitizeProfile(parsed.profile || parsed, window.LagoonData);
+      const cleanSession = parsed.session ? sanitizeSession(parsed.session, window.LagoonData) : null;
+      return { profile: cleanProfile, session: cleanSession };
     } catch (_) {
-      return false;
+      return null;
     }
   }
+
+  function applySaveBundle(bundle) {
+    if (!bundle || !bundle.profile) return false;
+    const prevProfile = profile;
+    profile = bundle.profile;
+    if (!saveProfile(true)) {
+      profile = prevProfile;
+      syncProfileVisualsAndAudio();
+      updateContinueButtonsUI();
+      updateTitleAndMapUI();
+      return false;
+    }
+    if (bundle.session) {
+      try {
+        localStorage.setItem(SAVE_SESSION_KEY, JSON.stringify(bundle.session));
+      } catch (_) {
+        profile = prevProfile;
+        try {
+          localStorage.setItem(SAVE_PROFILE_KEY, JSON.stringify(prevProfile));
+        } catch (_) {}
+        handleStorageWriteError(true);
+        syncProfileVisualsAndAudio();
+        updateContinueButtonsUI();
+        updateTitleAndMapUI();
+        return false;
+      }
+    }
+    syncProfileVisualsAndAudio();
+    updateContinueButtonsUI();
+    updateTitleAndMapUI();
+    return true;
+  }
+
 
   // --- 6. LEVEL INITIALIZATION & POND GEOMETRY ---
   function startPondLevel(levelNum, mode = 'career', skipInitialSave = false) {
@@ -619,7 +734,7 @@
       ? {
           level: 99,
           title: 'Endless Archipelago Sandbox',
-          subtitle: 'Build every factory, upgrade Boat & Helicopter to Lv.5, and raise Dolphins!',
+          subtitle: 'Build every factory, upgrade Boat & Helicopter to Lv.5, and raise Dolphins.',
           startCoins: 1800,
           startAnimals: { salmon: 3, sturgeon: 1, seahorse: 1 },
           startBuildings: ['incubator', 'red_refinery'],
@@ -672,11 +787,13 @@
     updatePauseButtonUI();
 
     resizeCanvas();
+    ensureWebglBackdrop();
     renderTopAnimalBar();
     updateFrenzyButtonUI();
     updatePondHud();
+    storageConflictDetected = false;
     if (!skipInitialSave) {
-      saveActiveSession(false);
+      saveActiveSession(false, true);
       showToast(`Island ${lvlConfig.level}: ${lvlConfig.title} — ${lvlConfig.subtitle}`);
     }
   }
@@ -810,7 +927,7 @@
     const cap = getWarehouseCapacity();
     if (used + (item.size || 1) > cap) {
       if (!bySeahorse) {
-        showToast('Pier Warehouse is FULL! Sell cargo on the Speedboat or upgrade your Shed.');
+        showToast('Pier Warehouse is full. Sell cargo on the Speedboat or upgrade your Shed.');
       }
       return false;
     }
@@ -860,7 +977,7 @@
       timer: 2.2,
       maxTimer: 2.2
     });
-    showToast('Bear incoming! Watch the red splash radar ring!');
+    showToast('Bear incoming — watch the red splash radar ring.');
   }
 
   function spawnBearAt(x, y) {
@@ -899,8 +1016,8 @@
       spawnAnimalInPond('salmon', false);
       sfx.rescueChime();
       const { cx, cy } = getPondCenterAndRadii();
-      addFloatingText(cx, cy - 20, 'Coast Guard Rescue: +$120 & 1 Salmon!', '#86efac');
-      showToast('Coast Guard Rescue deployed! +$120 coins & 1 free Salmon to prevent soft-lock.');
+      addFloatingText(cx, cy - 20, 'Coast Guard Rescue: +$120 & 1 Salmon', '#86efac');
+      showToast('Coast Guard Rescue deployed — +$120 coins and 1 free Salmon added.');
       updatePondHud();
     }
   }
@@ -1342,11 +1459,15 @@
         profile.levelMedals[gameState.currentLevelNum] = medal;
       }
 
-      clearSavedSession();
       unlockAward('first_catch');
       if (isGold) unlockAward('gold_angler');
       if (gameState.currentLevelNum >= 24) unlockAward('sea_emperor');
-      saveProfile();
+      const saved = saveProfile(true);
+      if (saved) {
+        clearSavedSession();
+      } else {
+        showToast('Victory could not be saved to browser storage — keeping checkpoint.');
+      }
       openLevelCompleteModal(medal, bonusStars);
     }
   }
@@ -1392,7 +1513,7 @@
           const used = getWarehouseUsed();
           const cap = getWarehouseCapacity();
           if (used + 2 > cap) {
-            showToast('Need 2 free Warehouse slots to store a Caged Bear!');
+            showToast('Need 2 free Warehouse slots to store a Caged Bear.');
             return true;
           }
           gameState.warehouse.caged_bear = (gameState.warehouse.caged_bear || 0) + 1;
@@ -1640,25 +1761,25 @@
     const fillEl = document.getElementById('warehouseCapFill');
     if (fillEl) {
       const pct = Math.min(100, Math.round((used / Math.max(1, cap)) * 100));
-      fillEl.style.width = `${pct}%`;
-      fillEl.className = `h-full rounded-full transition-all duration-200 ${pct >= 95 ? 'cap-full' : (pct >= 75 ? 'cap-warn' : 'cap-ok')}`;
+      fillEl.style.transform = `scaleX(${pct / 100})`;
+      fillEl.className = `progress-fill block h-full rounded-full ${pct >= 95 ? 'cap-full' : (pct >= 75 ? 'cap-warn' : 'cap-ok')}`;
     }
 
     const wList = document.getElementById('warehouseItemsList');
     wList.innerHTML = '';
     const entries = Object.entries(gameState.warehouse).filter(([, q]) => q > 0);
     if (entries.length === 0) {
-      wList.innerHTML = '<span class="text-[#e6c88a] text-[10px] sm:text-xs font-semibold italic mx-auto">Empty Shed — Collect Drops!</span>';
+      wList.innerHTML = '<span class="text-[#fff9eb] text-xs font-medium mx-auto">Empty shed — collect drops</span>';
     } else {
       entries.forEach(([k, q]) => {
         const item = ITEMS_DATA[k];
         if (!item) return;
-        const badge = document.createElement('div');
-        badge.className = 'flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-md bg-[#fff8dc] border border-[#8c5d25] text-[#261403] text-[10px] sm:text-xs font-extrabold whitespace-nowrap';
+        const badge = document.createElement('span');
+        badge.className = 'inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-md bg-[#fff9eb] border border-[#8c5d25] text-[#261403] text-xs font-semibold whitespace-nowrap tabular-nums';
         if (item.spriteKey && SPRITE_URLS[item.spriteKey]) {
-          badge.innerHTML = `<img src="${SPRITE_URLS[item.spriteKey]}" class="w-3.5 h-3.5 sm:w-4 sm:h-4 object-contain" alt="${item.name}"/><span>x${q}</span>`;
+          badge.innerHTML = `<img src="${SPRITE_URLS[item.spriteKey]}" class="w-3.5 h-3.5 sm:w-4 sm:h-4 object-contain" alt="${escapeHtml(item.name)}"/><span>x${q}</span>`;
         } else {
-          badge.textContent = `${item.emoji} x${q}`;
+          badge.innerHTML = `<svg width="13" height="13" class="ui-icon ui-icon-sm text-[#78440e]" aria-hidden="true"><use href="#ico-package"/></svg><span>${escapeHtml(item.name)} x${q}</span>`;
         }
         badge.title = `${item.name} ($${item.price} each)`;
         wList.appendChild(badge);
@@ -1673,32 +1794,32 @@
       const cur = getGoalCurrentValue(k);
       const done = cur >= target;
       const pct = Math.min(100, Math.round((cur / Math.max(1, target)) * 100));
-      let iconHtml = '<span class="text-xs font-black text-[#b45309]">$</span>';
+      let iconHtml = '<span class="text-xs font-bold text-[#92400e]">$</span>';
       let label = 'Coins';
 
       if (k !== 'coins') {
         if (ANIMALS_DATA[k] && SPRITE_URLS[ANIMALS_DATA[k].spriteKey]) {
-          iconHtml = `<img src="${SPRITE_URLS[ANIMALS_DATA[k].spriteKey]}" class="w-4 h-4 sm:w-5 sm:h-5 object-contain" alt="${ANIMALS_DATA[k].name}" />`;
+          iconHtml = `<img src="${SPRITE_URLS[ANIMALS_DATA[k].spriteKey]}" class="w-4 h-4 sm:w-5 sm:h-5 object-contain" alt="${escapeHtml(ANIMALS_DATA[k].name)}" />`;
           label = ANIMALS_DATA[k].name;
         } else if (ITEMS_DATA[k]?.spriteKey && SPRITE_URLS[ITEMS_DATA[k].spriteKey]) {
-          iconHtml = `<img src="${SPRITE_URLS[ITEMS_DATA[k].spriteKey]}" class="w-4 h-4 sm:w-5 sm:h-5 object-contain" alt="${ITEMS_DATA[k].name}" />`;
+          iconHtml = `<img src="${SPRITE_URLS[ITEMS_DATA[k].spriteKey]}" class="w-4 h-4 sm:w-5 sm:h-5 object-contain" alt="${escapeHtml(ITEMS_DATA[k].name)}" />`;
           label = ITEMS_DATA[k].name;
         } else {
-          iconHtml = `<span class="text-xs sm:text-sm">${ITEMS_DATA[k]?.emoji || ANIMALS_DATA[k]?.emoji || '•'}</span>`;
+          iconHtml = '<svg width="13" height="13" class="ui-icon ui-icon-sm text-[#78440e]" aria-hidden="true"><use href="#ico-package"/></svg>';
           label = ITEMS_DATA[k]?.name || ANIMALS_DATA[k]?.name || k;
         }
       }
 
       const div = document.createElement('div');
-      div.className = `relative overflow-hidden flex items-center justify-between gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg border ${done ? 'bg-[#dcfce7] border-[#22c55e] text-[#14532d]' : 'bg-[#fffdf7] border-[#c9a96e] text-[#261403]'}`;
+      div.className = `relative overflow-hidden flex items-center justify-between gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg border ${done ? 'bg-[#dcfce7] border-[#16a34a] text-[#14532d]' : 'bg-[#fffdf7] border-[#c9a96e] text-[#261403]'}`;
       div.title = `${label}: ${cur} / ${target}`;
       div.innerHTML = `
-        <div class="absolute bottom-0 left-0 h-0.5 bg-[#22c55e]/70" style="width:${pct}%"></div>
+        <div class="absolute bottom-0 left-0 h-0.5 bg-[#16a34a]/70" style="width:${pct}%"></div>
         <div class="flex items-center gap-1 relative z-10">
           ${iconHtml}
-          <span class="text-[10px] sm:text-xs font-extrabold tabular-nums">${cur}/${target}</span>
+          <span class="text-xs font-semibold tabular-nums">${cur}/${target}</span>
         </div>
-        ${done ? '<span class="relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-green-600 text-white flex items-center justify-center" aria-label="Completed"><svg width="10" height="10" class="ui-icon" style="width:10px;height:10px;" aria-hidden="true"><use href="#ico-check"/></svg></span>' : ''}
+        ${done ? '<span class="relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-green-700 text-white flex items-center justify-center" aria-label="Completed"><svg width="10" height="10" class="ui-icon" style="width:10px;height:10px;" aria-hidden="true"><use href="#ico-check"/></svg></span>' : ''}
       `;
       goalsEl.appendChild(div);
     }
@@ -1716,8 +1837,8 @@
       if (badgeEl) badgeEl.classList.remove('hidden');
       if (wrapEl && barEl) {
         wrapEl.classList.remove('hidden');
-        const pct = Math.min(100, Math.max(0, Math.round(((duration - timer) / Math.max(0.1, duration)) * 100)));
-        barEl.style.width = `${pct}%`;
+        const ratio = Math.min(1, Math.max(0, (duration - timer) / Math.max(0.1, duration)));
+        barEl.style.transform = `scaleX(${ratio})`;
       }
     } else {
       if (statusEl) statusEl.textContent = idleText;
@@ -1737,13 +1858,13 @@
         paceLabel.textContent = 'Sandbox';
       } else if (gameState.elapsedTime <= gameState.goldTargetTime) {
         paceLabel.textContent = 'Gold';
-        paceBadge.style.background = 'linear-gradient(180deg, #f59f00, #b45309)';
+        paceBadge.style.background = 'linear-gradient(180deg, #b45309, #92400e)';
       } else if (gameState.elapsedTime <= gameState.silverTargetTime) {
         paceLabel.textContent = 'Silver';
-        paceBadge.style.background = 'linear-gradient(180deg, #94a3b8, #475569)';
+        paceBadge.style.background = 'linear-gradient(180deg, #64748b, #475569)';
       } else {
         paceLabel.textContent = 'Bronze';
-        paceBadge.style.background = 'linear-gradient(180deg, #c2410c, #7c2d12)';
+        paceBadge.style.background = 'linear-gradient(180deg, #9a3412, #7c2d12)';
       }
     }
 
@@ -1754,7 +1875,7 @@
         comboEl.classList.remove('hidden');
         if (lastComboShown !== gameState.comboCount && window.gsap && !prefersReducedMotion()) {
           lastComboShown = gameState.comboCount;
-          window.gsap.fromTo(comboEl, { scale: 1.25 }, { scale: 1, duration: 0.24, ease: 'back.out(2)' });
+          window.gsap.fromTo(comboEl, { scale: 1.16 }, { scale: 1, duration: 0.2, ease: 'power3.out' });
         }
       } else {
         lastComboShown = 0;
@@ -1771,7 +1892,7 @@
       wrapElId: 'boatProgressWrap',
       barElId: 'boatProgressBar',
       activeText: `${Math.ceil(gameState.boat.timer)}s (+$${gameState.boat.pendingCoins})`,
-      idleText: 'Boat: Ready (Sell)'
+      idleText: 'Boat: Ready'
     });
 
     updateTransitWidget({
@@ -1803,14 +1924,7 @@
     if (icon) icon.innerHTML = sfx.isMuted() ? '<use href="#ico-mute"/>' : '<use href="#ico-volume"/>';
   }
 
-  // --- 13. ACCESSIBLE MODALS ---
-  function isModalOpen() {
-    return !document.getElementById('modalOverlay').classList.contains('hidden');
-  }
-
-  let lastFocusedBeforeModal = null;
-  let pausedBeforeModal = false;
-
+  // --- 13. ACCESSIBLE MODALS (Delegated to src/modals.js) ---
   function completeBoatArrival() {
     if (!gameState.boat.active) return;
     const earned = gameState.boat.pendingCoins;
@@ -1819,9 +1933,19 @@
     gameState.boat.pendingCoins = 0;
     gameState.coins += earned;
     sfx.coin();
-    showToast(`Speedboat returned from market with +$${earned}!`);
+    showToast(`Speedboat returned from market with +$${earned}.`);
     updatePondHud();
     checkLevelGoals();
+  }
+
+  function dispatchBoatWithCoins(coinsEarned) {
+    gameState.boat.active = true;
+    gameState.boat.duration = getBoatDuration();
+    gameState.boat.timer = gameState.boat.duration;
+    gameState.boat.pendingCoins = coinsEarned;
+    sfx.splash();
+    showToast(`Speedboat departed for market (+$${coinsEarned} in ${gameState.boat.duration}s).`);
+    updatePondHud();
   }
 
   function completeHeliArrival() {
@@ -1836,7 +1960,7 @@
       gameState.warehouse[k] = (gameState.warehouse[k] || 0) + q;
       gameState.harvestedTotals[k] = (gameState.harvestedTotals[k] || 0) + q;
       sfx.pop(2);
-      showToast(`Helicopter delivered +${q} ${ITEMS_DATA[k].name} to Warehouse!`);
+      showToast(`Helicopter delivered +${q} ${ITEMS_DATA[k].name} to Warehouse.`);
     }
     updatePondHud();
     checkLevelGoals();
@@ -1855,691 +1979,58 @@
     if (gameState.screen === 'pond') drawPondScene();
   }
 
-  function showModal(title, htmlContent) {
-    if (!isModalOpen()) {
-      lastFocusedBeforeModal = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      pausedBeforeModal = gameState.paused;
-    }
-    gameState.paused = true;
-    document.getElementById('modalTitle').textContent = title;
-    document.getElementById('modalBody').innerHTML = htmlContent;
-    const overlay = document.getElementById('modalOverlay');
-    overlay.classList.remove('hidden');
-    const card = overlay.firstElementChild;
-    if (card && window.gsap && !prefersReducedMotion()) {
-      window.gsap.killTweensOf(card);
-      window.gsap.fromTo(card, { y: 20, scale: 0.96, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.26, ease: 'power3.out' });
-    }
-    const closeBtn = document.getElementById('btnCloseModal');
-    if (closeBtn) closeBtn.focus();
-  }
-
-  function closeModal() {
-    const overlay = document.getElementById('modalOverlay');
-    const card = overlay ? overlay.firstElementChild : null;
-    const finishClose = () => {
-      if (overlay) overlay.classList.add('hidden');
-      if (!gameState.levelCompleteTriggered) {
-        gameState.paused = pausedBeforeModal;
-      }
-      pausedBeforeModal = false;
-      updatePauseButtonUI();
-      updatePondHud();
-      if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
-        lastFocusedBeforeModal.focus();
-        lastFocusedBeforeModal = null;
-      }
-    };
-    if (card && window.gsap && !prefersReducedMotion() && !overlay.classList.contains('hidden')) {
-      window.gsap.killTweensOf(card);
-      window.gsap.to(card, { y: 12, scale: 0.97, opacity: 0, duration: 0.16, ease: 'power2.in', onComplete: finishClose });
-    } else {
-      finishClose();
-    }
-  }
-
-  function openBoatMarketModal() {
-    const boatLv = getUpgradeLevel('boatLevel');
-    const shedLv = getUpgradeLevel('warehouseLevel');
-    const bonusMult = getBoatSaleBonusMult();
-    const bonusPct = Math.round((bonusMult - 1) * 100);
-    const boatCoinCost = boatLv < 5 ? UPGRADE_DEFS.boatLevel.coinCosts[boatLv] : 0;
-    const boatStarCost = boatLv < 5 ? UPGRADE_DEFS.boatLevel.starCosts[boatLv] : 0;
-    const shedCoinCost = shedLv < 5 ? UPGRADE_DEFS.warehouseLevel.coinCosts[shedLv] : 0;
-
-    const warehouseEntries = Object.entries(gameState.warehouse).filter(([, q]) => q > 0);
-    let totalWarehouseValue = 0;
-    warehouseEntries.forEach(([k, q]) => {
-      totalWarehouseValue += Math.round((ITEMS_DATA[k]?.price || 0) * bonusMult) * q;
-    });
-
-    const activeTransitBanner = gameState.boat.active ? `
-      <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-emerald-900/95 border-2 border-yellow-300 text-white">
-        <div class="text-xs sm:text-sm font-extrabold">
-          Speedboat is sailing to market — arrives in <b>${escapeHtml(Math.ceil(gameState.boat.timer))}s</b> with <b>+$${escapeHtml(gameState.boat.pendingCoins)}</b>.
-        </div>
-        <button id="btnInstantBoatReturn" type="button" ${gameState.coins < 25 ? 'disabled' : ''} class="glossy-amber-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold">
-          Instant Return ($25)
-        </button>
-      </div>
-    ` : '';
-
-    const upgradeBannerHtml = `
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-[#f7e7c4] p-3 rounded-xl border-2 border-[#8c5d25]">
-        <div class="flex flex-col justify-between gap-1.5 p-2.5 rounded-lg bg-[#ffffff] border border-[#b5894c]">
-          <div>
-            <div class="font-extrabold text-xs sm:text-sm text-[#261403]">Speedboat Engine (Lv.${boatLv}/5)</div>
-            <div class="text-[11px] font-bold text-[#0369a1]">${UPGRADE_DEFS.boatLevel.levels[boatLv - 1]}</div>
-            ${boatLv < 5 ? `<div class="text-[11px] text-[#5a340b]">Next: <b>${UPGRADE_DEFS.boatLevel.levels[boatLv]}</b></div>` : ''}
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5 mt-1">
-            ${boatLv < 5 ? `
-              <button id="btnModalBoatUpgCoin" type="button" ${gameState.coins < boatCoinCost ? 'disabled' : ''} class="glossy-green-btn px-2.5 py-1 rounded-lg text-xs font-extrabold">Upgrade ($${boatCoinCost})</button>
-              <button id="btnModalBoatUpgStar" type="button" ${profile.stars < boatStarCost ? 'disabled' : ''} class="glossy-blue-btn px-2.5 py-1 rounded-lg text-xs font-extrabold">Use ${boatStarCost} Stars</button>
-            ` : `<span class="text-xs font-extrabold text-emerald-700">Max Level Reached</span>`}
-          </div>
-        </div>
-        <div class="flex flex-col justify-between gap-1.5 p-2.5 rounded-lg bg-[#ffffff] border border-[#b5894c]">
-          <div>
-            <div class="font-extrabold text-xs sm:text-sm text-[#261403]">Pier Warehouse Shed (Lv.${shedLv}/5)</div>
-            <div class="text-[11px] font-bold text-[#0369a1]">Capacity: ${getWarehouseUsed()} / ${getWarehouseCapacity()} Slots</div>
-            ${shedLv < 5 ? `<div class="text-[11px] text-[#5a340b]">Next: <b>${UPGRADE_DEFS.warehouseLevel.levels[shedLv]}</b></div>` : ''}
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5 mt-1">
-            ${shedLv < 5 ? `
-              <button id="btnModalShedUpgCoin" type="button" ${gameState.coins < shedCoinCost ? 'disabled' : ''} class="glossy-green-btn px-2.5 py-1 rounded-lg text-xs font-extrabold">Upgrade ($${shedCoinCost})</button>
-            ` : `<span class="text-xs font-extrabold text-emerald-700">Max Level Reached</span>`}
-          </div>
-        </div>
-      </div>
-    `;
-
-    const rowsHtml = warehouseEntries.length === 0
-      ? `<div class="p-4 text-center text-[#5a340b] font-bold bg-[#fffdf7] rounded-xl border border-[#c9a96e]">Your Pier Warehouse is empty. Collect Caviar, Pearls, or Caged Bears from the pond first.</div>`
-      : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2">` +
-        warehouseEntries.map(([k, q]) => {
-          const it = ITEMS_DATA[k];
-          const unitPrice = Math.round(it.price * bonusMult);
-          const val = unitPrice * q;
-          return `
-            <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#ffffff] border-2 border-[#b5894c]">
-              <div class="flex items-center gap-2.5">
-                <span class="text-2xl">${it.emoji}</span>
-                <div>
-                  <div class="font-extrabold text-[#261403]">${it.name} (x${q})</div>
-                  <div class="text-xs font-semibold text-[#5a340b]">$${unitPrice} each = <b>$${val}</b></div>
-                </div>
-              </div>
-              <button type="button" data-sell-item="${k}" ${gameState.boat.active ? 'disabled' : ''} class="glossy-green-btn px-3 py-1.5 rounded-lg text-xs font-extrabold">Sell (+$${val})</button>
-            </div>
-          `;
-        }).join('') + `</div>`;
-
-    const animalCounts = {};
-    gameState.animals.forEach((a) => {
-      animalCounts[a.type] = (animalCounts[a.type] || 0) + 1;
-    });
-    const animalRows = Object.entries(animalCounts).map(([type, count]) => {
-      const ad = ANIMALS_DATA[type];
-      const sellVal = Math.round(ad.sellPrice * bonusMult);
-      return `
-        <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#fff8dc] border border-[#b5894c]">
-          <div class="flex items-center gap-2">
-            <img src="${SPRITE_URLS[ad.spriteKey] || ''}" class="w-7 h-7 object-contain" alt="${ad.name}" />
-            <span class="text-xs font-extrabold text-[#261403]">${ad.name} in Pond (x${count})</span>
-          </div>
-          <button type="button" data-sell-animal="${type}" ${gameState.boat.active ? 'disabled' : ''} class="glossy-blue-btn px-3 py-1 rounded-lg text-xs font-extrabold">Sell 1 (+$${sellVal})</button>
-        </div>
-      `;
-    }).join('');
-
-    showModal('Speedboat Market & Pier Upgrades', `
-      <div class="flex flex-col gap-3">
-        ${activeTransitBanner}
-        ${upgradeBannerHtml}
-        <div class="flex flex-wrap items-center justify-between gap-2 bg-[#e6c88a] p-3 rounded-xl border-2 border-[#8c5d25]">
-          <div class="flex items-center gap-3">
-            <img src="${SPRITE_URLS.boat}" class="w-11 h-11 object-contain" alt="Speedboat" />
-            <div>
-              <div class="font-extrabold text-[#261403]">Market Cargo Manifest (VIP Bonus: +${bonusPct}%)</div>
-              <div class="text-xs font-semibold text-[#5a340b]">Trip Time: <b>${getBoatDuration()}s</b> | Cargo Value: <b>$${totalWarehouseValue}</b></div>
-            </div>
-          </div>
-          <button id="btnSellAllWarehouse" type="button" ${totalWarehouseValue === 0 || gameState.boat.active ? 'disabled' : ''} class="glossy-green-btn px-4 py-2 rounded-xl text-sm font-extrabold">
-            Ship Entire Cargo (+$${totalWarehouseValue})
-          </button>
-        </div>
-        ${rowsHtml}
-        ${animalRows ? `<div class="font-extrabold text-xs uppercase tracking-wider text-[#5a340b] mt-1">Sell Live Pond Animals</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${animalRows}</div>` : ''}
-      </div>
-    `);
-
-    const modalBody = document.getElementById('modalBody');
-    modalBody.querySelector('#btnInstantBoatReturn')?.addEventListener('click', () => {
-      if (gameState.coins < 25 || !gameState.boat.active) return;
-      gameState.coins -= 25;
-      completeBoatArrival();
-      if (!gameState.levelCompleteTriggered) openBoatMarketModal();
-    });
-    modalBody.querySelector('#btnModalBoatUpgCoin')?.addEventListener('click', () => {
-      if (performEquipmentUpgrade('boatLevel', 'coins')) openBoatMarketModal();
-    });
-    modalBody.querySelector('#btnModalBoatUpgStar')?.addEventListener('click', () => {
-      if (performEquipmentUpgrade('boatLevel', 'stars')) openBoatMarketModal();
-    });
-    modalBody.querySelector('#btnModalShedUpgCoin')?.addEventListener('click', () => {
-      if (performEquipmentUpgrade('warehouseLevel', 'coins')) openBoatMarketModal();
-    });
-    modalBody.querySelector('#btnSellAllWarehouse')?.addEventListener('click', () => {
-      if (totalWarehouseValue <= 0 || gameState.boat.active) return;
-      gameState.warehouse = {};
-      dispatchBoatWithCoins(totalWarehouseValue);
-      closeModal();
-    });
-    modalBody.querySelectorAll('[data-sell-item]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (gameState.boat.active) return;
-        const k = btn.dataset.sellItem;
-        const q = gameState.warehouse[k] || 0;
-        if (q <= 0) return;
-        const earned = q * Math.round((ITEMS_DATA[k]?.price || 0) * bonusMult);
-        delete gameState.warehouse[k];
-        dispatchBoatWithCoins(earned);
-        closeModal();
-      });
-    });
-    modalBody.querySelectorAll('[data-sell-animal]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (gameState.boat.active) return;
-        const type = btn.dataset.sellAnimal;
-        const idx = gameState.animals.findIndex((a) => a.type === type);
-        if (idx !== -1) {
-          gameState.animals.splice(idx, 1);
-          dispatchBoatWithCoins(Math.round(ANIMALS_DATA[type].sellPrice * bonusMult));
-          closeModal();
-        }
-      });
-    });
-  }
-
-  function dispatchBoatWithCoins(coinsEarned) {
-    gameState.boat.active = true;
-    gameState.boat.duration = getBoatDuration();
-    gameState.boat.timer = gameState.boat.duration;
-    gameState.boat.pendingCoins = coinsEarned;
-    sfx.splash();
-    showToast(`Speedboat departed for market (+$${coinsEarned} in ${gameState.boat.duration}s)`);
-    updatePondHud();
-  }
-
-  function openHelicopterModal() {
-    const heliLv = getUpgradeLevel('heliLevel');
-    const heliCoinCost = heliLv < 5 ? UPGRADE_DEFS.heliLevel.coinCosts[heliLv] : 0;
-    const heliStarCost = heliLv < 5 ? UPGRADE_DEFS.heliLevel.starCosts[heliLv] : 0;
-    const discPct = Math.round((1 - getHeliCostMult()) * 100);
-
-    const activeFlightBanner = gameState.heli.active ? `
-      <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-amber-900/95 border-2 border-yellow-300 text-white">
-        <div class="text-xs sm:text-sm font-extrabold">
-          Helicopter in flight delivering <b>x${escapeHtml(gameState.heli.pendingQty)} ${escapeHtml(ITEMS_DATA[gameState.heli.pendingItem]?.name || '')}</b> — lands in <b>${escapeHtml(Math.ceil(gameState.heli.timer))}s</b>.
-        </div>
-        <button id="btnInstantHeliLand" type="button" ${gameState.coins < 20 ? 'disabled' : ''} class="glossy-green-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold">
-          Instant Delivery ($20)
-        </button>
-      </div>
-    ` : '';
-
-    const upgradeCardHtml = `
-      <div class="flex flex-wrap items-center justify-between gap-2 bg-[#f7e7c4] p-3 rounded-xl border-2 border-[#8c5d25]">
-        <div class="flex items-center gap-3">
-          <img src="${SPRITE_URLS.heli}" class="w-12 h-12 object-contain" alt="Helicopter" />
-          <div>
-            <div class="font-extrabold text-[#261403]">Supply Helicopter Rotor (Lv.${heliLv}/5)</div>
-            <div class="text-xs font-bold text-[#0369a1]">Flight Time: ${getHeliDuration()}s | Bulk Discount: -${discPct}%</div>
-            ${heliLv < 5 ? `<div class="text-[11px] font-semibold text-[#5a340b]">Next: <b>${UPGRADE_DEFS.heliLevel.levels[heliLv]}</b></div>` : ''}
-          </div>
-        </div>
-        <div class="flex items-center gap-1.5">
-          ${heliLv < 5 ? `
-            <button id="btnModalHeliUpgCoin" type="button" ${gameState.coins < heliCoinCost ? 'disabled' : ''} class="glossy-green-btn px-3 py-1.5 rounded-xl text-xs font-extrabold">Upgrade ($${heliCoinCost})</button>
-            <button id="btnModalHeliUpgStar" type="button" ${profile.stars < heliStarCost ? 'disabled' : ''} class="glossy-blue-btn px-3 py-1.5 rounded-xl text-xs font-extrabold">Use ${heliStarCost} Stars</button>
-          ` : `<span class="text-xs font-extrabold text-emerald-700">Max Level (Lv.5)</span>`}
-        </div>
-      </div>
-    `;
-
-    const importKeys = ['butter', 'jar', 'sushi_supply', 'gold_bar', 'chemical'];
-    const cardsHtml = importKeys.map((k) => {
-      const it = ITEMS_DATA[k];
-      const unitCost = getItemImportCost(k);
-      return `
-        <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[#ffffff] border-2 border-[#b5894c]">
-          <div class="flex items-center gap-2.5">
-            <span class="text-2xl">${it.emoji}</span>
-            <div>
-              <div class="font-extrabold text-[#261403]">${it.name}</div>
-              <div class="text-xs font-semibold text-[#5a340b]">Cost: <b>$${unitCost}</b> | In Storage: <b>${gameState.warehouse[k] || 0}</b></div>
-            </div>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <button type="button" data-import-key="${k}" data-import-qty="1" ${gameState.coins < unitCost || gameState.heli.active ? 'disabled' : ''} class="glossy-blue-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold">Buy x1 ($${unitCost})</button>
-            <button type="button" data-import-key="${k}" data-import-qty="3" ${gameState.coins < unitCost * 3 || gameState.heli.active ? 'disabled' : ''} class="glossy-amber-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold">Buy x3 ($${unitCost * 3})</button>
-            <button type="button" data-import-key="${k}" data-import-qty="5" ${gameState.coins < unitCost * 5 || gameState.heli.active ? 'disabled' : ''} class="glossy-green-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold">Buy x5 ($${unitCost * 5})</button>
-          </div>
-        </div>
-      `;
-    }).join('');
-
-    showModal('Supply Helicopter Dock — Import & Upgrade', `
-      <div class="flex flex-col gap-3">
-        ${activeFlightBanner}
-        ${upgradeCardHtml}
-        <div class="flex flex-col gap-2">${cardsHtml}</div>
-      </div>
-    `);
-
-    const modalBody = document.getElementById('modalBody');
-    modalBody.querySelector('#btnInstantHeliLand')?.addEventListener('click', () => {
-      if (gameState.coins < 20 || !gameState.heli.active) return;
-      gameState.coins -= 20;
-      completeHeliArrival();
-      if (!gameState.levelCompleteTriggered) openHelicopterModal();
-    });
-    modalBody.querySelector('#btnModalHeliUpgCoin')?.addEventListener('click', () => {
-      if (performEquipmentUpgrade('heliLevel', 'coins')) openHelicopterModal();
-    });
-    modalBody.querySelector('#btnModalHeliUpgStar')?.addEventListener('click', () => {
-      if (performEquipmentUpgrade('heliLevel', 'stars')) openHelicopterModal();
-    });
-    modalBody.querySelectorAll('[data-import-key]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (gameState.heli.active) return;
-        const k = btn.dataset.importKey;
-        const q = parseInt(btn.dataset.importQty, 10);
-        const totalCost = getItemImportCost(k) * q;
-        if (gameState.coins < totalCost) return;
-        if (getWarehouseUsed() + q > getWarehouseCapacity()) {
-          showToast('Not enough Pier Warehouse space! Upgrade your Shed first.');
-          return;
-        }
-        gameState.coins -= totalCost;
-        gameState.heli.active = true;
-        gameState.heli.duration = getHeliDuration();
-        gameState.heli.timer = gameState.heli.duration;
-        gameState.heli.pendingItem = k;
-        gameState.heli.pendingQty = q;
-        sfx.splash();
-        closeModal();
-        showToast(`Helicopter dispatched for x${q} ${ITEMS_DATA[k].name}!`);
-      });
-    });
-  }
-
-  function openUpgradeShopModal() {
-    const inPond = gameState.screen === 'pond';
-    const rows = Object.values(UPGRADE_DEFS).map((u) => {
-      const curLv = getUpgradeLevel(u.key);
-      const isMax = curLv >= 5;
-      const starCost = isMax ? 0 : u.starCosts[curLv];
-      const coinCost = isMax ? 0 : u.coinCosts[curLv];
-      return `
-        <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-[#ffffff] border-2 border-[#b5894c]">
-          <div class="max-w-md">
-            <div class="font-extrabold text-[#261403]">${u.name} <span class="text-xs px-2 py-0.5 rounded bg-amber-300 text-[#261403]">Lv.${curLv}/5</span></div>
-            <div class="text-xs font-medium text-[#5a340b]">${u.desc}</div>
-            <div class="text-xs font-extrabold text-[#0369a1] mt-0.5">Current: ${u.levels[curLv - 1]} ${!isMax ? `→ Next: ${u.levels[curLv]}` : '(MAXED)'}</div>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            ${isMax ? `<button type="button" disabled class="glossy-green-btn px-4 py-2 rounded-xl text-xs font-extrabold">Max Level</button>` : `
-              ${inPond ? `<button type="button" data-upg-coin="${u.key}" ${gameState.coins < coinCost ? 'disabled' : ''} class="glossy-amber-btn px-3.5 py-2 rounded-xl text-xs font-extrabold">Upgrade ($${coinCost})</button>` : ''}
-              <button type="button" data-upg-star="${u.key}" ${profile.stars < starCost ? 'disabled' : ''} class="glossy-green-btn px-3.5 py-2 rounded-xl text-xs font-extrabold">${starCost} Stars</button>
-            `}
-          </div>
-        </div>
-      `;
-    }).join('');
-
-    showModal('Harbor Equipment Upgrade Shop', `
-      <div class="flex flex-col gap-3">
-        <div class="flex flex-wrap items-center justify-between gap-2 bg-[#e6c88a] p-3.5 rounded-xl border-2 border-[#8c5d25]">
-          <span class="font-extrabold text-[#261403] text-xs sm:text-sm">Upgrade your Speedboat, Helicopter, Warehouse & Feeder using ${inPond ? 'Pond Coins or ' : ''}Career Stars.</span>
-          <div class="flex items-center gap-2">
-            ${inPond ? `<span class="px-3 py-1 rounded-full bg-[#3d2105] text-[#ffef7a] font-extrabold text-xs">$${escapeHtml(gameState.coins)}</span>` : ''}
-            <span class="px-3.5 py-1 rounded-full bg-[#0284c7] text-[#fef047] font-extrabold text-xs sm:text-sm">${escapeHtml(profile.stars)} Stars</span>
-          </div>
-        </div>
-        <div class="flex flex-col gap-2.5">${rows}</div>
-      </div>
-    `);
-
-    const modalBody = document.getElementById('modalBody');
-    modalBody.querySelectorAll('[data-upg-star]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (performEquipmentUpgrade(btn.dataset.upgStar, 'stars')) openUpgradeShopModal();
-      });
-    });
-    modalBody.querySelectorAll('[data-upg-coin]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (performEquipmentUpgrade(btn.dataset.upgCoin, 'coins')) openUpgradeShopModal();
-      });
-    });
-  }
-
-  function openSaveLoadModal() {
-    if (gameState.screen === 'pond' && !gameState.levelCompleteTriggered) saveActiveSession(false);
-    const snap = getSavedSessionMetadata();
-    const saveCode = exportSaveBundleString();
-    const savedTimeStr = escapeHtml(snap && snap.savedAt ? new Date(snap.savedAt).toLocaleTimeString() : 'None');
-    const checkpointDesc = snap
-      ? `<b>${snap.mode === 'endless' ? 'Endless Pond' : `Island ${escapeHtml(snap.currentLevelNum)}`}</b> • Timer: <b>${escapeHtml(formatTime(snap.elapsedTime))}</b> • Coins: <b>$${escapeHtml(snap.coins)}</b> • Animals: <b>${escapeHtml((snap.animals || []).length)}</b> (Saved locally at ${savedTimeStr})`
-      : 'No active mid-level pond checkpoint yet. Start any island and your pond state saves automatically.';
-
-    showModal('Client-Side Save & Continue Manager', `
-      <div class="flex flex-col gap-3 text-xs sm:text-sm">
-        <div class="p-3.5 rounded-xl bg-[#e6c88a] border-2 border-[#8c5d25] flex flex-col gap-2">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div class="font-extrabold text-base text-[#261403]">100% Client-Side Browser Save (Zero External DB)</div>
-              <div class="text-xs font-medium text-[#3d2105]">${checkpointDesc}</div>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              ${gameState.screen === 'pond' ? `<button id="btnManualSaveNow" type="button" class="glossy-green-btn px-3.5 py-1.5 rounded-xl text-xs font-extrabold">Save Checkpoint Now</button>` : ''}
-              <button id="btnResumeCheckpointNow" type="button" class="glossy-amber-btn px-3.5 py-1.5 rounded-xl text-xs font-extrabold">
-                ${snap ? 'Resume Saved Checkpoint' : `Play Island ${escapeHtml(profile.unlockedLevel || 1)}`}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div class="p-3.5 rounded-xl bg-[#ffffff] border-2 border-[#b5894c] flex flex-col gap-2">
-          <div class="font-extrabold text-[#261403]">Cross-Device Save Code (Laptop, iPad & Mobile)</div>
-          <p class="text-xs text-[#5a340b]">Copy this Base64 save string to transfer unlocked islands, stars, upgrades, and your mid-level checkpoint to another device:</p>
-          <div class="flex items-center gap-2">
-            <input id="saveCodeOutput" type="text" readonly value="${escapeHtml(saveCode)}" aria-label="Exported save code" class="flex-1 px-3 py-1.5 rounded-lg border-2 border-[#8c5a20] bg-[#fff8e7] text-[#261403] text-xs font-mono" />
-            <button id="btnCopySaveCode" type="button" class="glossy-blue-btn px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap">Copy Code</button>
-          </div>
-          <div class="flex items-center gap-2 mt-1">
-            <input id="saveCodeInput" type="text" placeholder="Paste save code from another device..." aria-label="Import save code" class="flex-1 px-3 py-1.5 rounded-lg border-2 border-[#8c5a20] bg-[#ffffff] text-[#261403] text-xs font-mono" />
-            <button id="btnLoadSaveCode" type="button" class="glossy-green-btn px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap">Load Code</button>
-          </div>
-        </div>
-
-        <div class="p-3.5 rounded-xl bg-[#ffffff] border-2 border-[#b5894c] flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div class="font-extrabold text-[#261403]">Offline Backup File (.json)</div>
-            <div class="text-xs text-[#5a340b]">Download a permanent JSON snapshot to your device or restore a local backup.</div>
-          </div>
-          <div class="flex items-center gap-2">
-            <button id="btnDownloadSaveJson" type="button" class="glossy-blue-btn px-3.5 py-1.5 rounded-xl text-xs font-extrabold">Download .JSON</button>
-            <label class="glossy-amber-btn px-3.5 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer">
-              Upload .JSON
-              <input id="inputUploadSaveJson" type="file" accept=".json,application/json" class="hidden" />
-            </label>
-          </div>
-        </div>
-      </div>
-    `);
-
-    const body = document.getElementById('modalBody');
-    body.querySelector('#btnManualSaveNow')?.addEventListener('click', () => {
-      saveProfile();
-      saveActiveSession(true);
-      openSaveLoadModal();
-    });
-    body.querySelector('#btnResumeCheckpointNow')?.addEventListener('click', () => {
-      closeModal();
-      resumeSavedSession();
-    });
-    body.querySelector('#btnCopySaveCode')?.addEventListener('click', () => {
-      const out = body.querySelector('#saveCodeOutput');
-      out.select();
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(out.value);
-      else document.execCommand('copy');
-      sfx.coin();
-      showToast('Portable Save Code copied to clipboard!');
-    });
-    body.querySelector('#btnLoadSaveCode')?.addEventListener('click', () => {
-      const val = body.querySelector('#saveCodeInput').value;
-      if (!val) {
-        showToast('Paste a Save Code first.');
-        return;
-      }
-      if (importSaveBundleString(val)) {
-        sfx.fanfare();
-        closeModal();
-        showToast('Save Code loaded! Click Continue Saved Game to resume.');
-      } else {
-        showToast('Invalid Save Code. Please check and try again.');
-      }
-    });
-    body.querySelector('#btnDownloadSaveJson')?.addEventListener('click', () => {
-      const payload = JSON.stringify({
-        magic: 'LAGOON_FRENZY_V2',
-        exportedAt: new Date().toISOString(),
-        profile,
-        session: getSavedSessionMetadata()
-      }, null, 2);
-      const blob = new Blob([payload], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `lagoon_frenzy_save_${Date.now()}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      sfx.coin();
-      showToast('Downloaded Save File (.json).');
-    });
-    body.querySelector('#inputUploadSaveJson')?.addEventListener('change', (ev) => {
-      const file = ev.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (importSaveBundleString(String(reader.result || ''))) {
-          sfx.fanfare();
-          closeModal();
-          showToast('Save File (.json) restored!');
-        } else {
-          showToast('Could not parse that JSON save file.');
-        }
-      };
-      reader.readAsText(file);
-    });
-  }
-
-  function openGuideModal() {
-    showModal('Aquatic Almanac, Recipes & Hotkeys', `
-      <div class="flex flex-col gap-3 text-xs sm:text-sm">
-        <div class="p-3.5 rounded-xl bg-[#e6c88a] border-2 border-[#8c5d25]">
-          <h4 class="font-extrabold text-base text-[#261403] mb-1">How to Play (Mobile, iPad & Desktop)</h4>
-          <p class="font-medium text-[#3d2105]">Tap or click the lagoon water (or press <code>Space</code>) to scatter pellets. <b>Swipe across the pond</b> to collect floating Caviar, Pearls, Treasure Chests, and Golden Starfish—and swipe across Bears to cage them after the red splash warning! Built factories glow <b>green (READY)</b> whenever you have their ingredients in the Pier Warehouse.</p>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div class="p-3.5 rounded-xl bg-[#ffffff] border-2 border-[#b5894c]">
-            <div class="font-extrabold text-[#261403] mb-1.5">Shore Factory Recipes</div>
-            <ul class="space-y-1.5 text-xs font-medium text-[#3d2105]">
-              <li><b>Incubator:</b> 🔴 Red Caviar → 🐟 Live Salmon</li>
-              <li><b>Refinery:</b> 🔴 Red Caviar → 🥣 Refined Red ($110)</li>
-              <li><b>Salting Plant:</b> 🥣 Refined Red → 🛢️ Salted Barrel ($210)</li>
-              <li><b>Bakery:</b> 🛢️ Barrel + 🧈 Butter (Heli) → 🥪 Caviar Sandwich ($380)</li>
-              <li><b>Cannery:</b> ⚫ Black Caviar + 🫙 Jar (Heli) → 🏺 Luxury Jar ($890)</li>
-              <li><b>Jewelry Studio:</b> ⚪ Pearl + 🪙 Gold Bar (Heli) → 📿 Pearl Necklace ($2,400)</li>
-              <li><b>Sushi & Relics:</b> 🔴 Caviar + 🍙 Rice → 🍣 Sushi ($1,850) <i>or</i> 🧰 Chest + 🧪 Vial → 🎟️ Ticket ($3,600)</li>
-            </ul>
-          </div>
-
-          <div class="p-3.5 rounded-xl bg-[#ffffff] border-2 border-[#b5894c]">
-            <div class="font-extrabold text-[#261403] mb-1.5">Desktop Keyboard Shortcuts & Rules</div>
-            <ul class="space-y-1.5 text-xs font-medium text-[#3d2105]">
-              <li><b>1–6:</b> Spawn Salmon, Sturgeon, Clam, Shark, Seahorse, Dolphin.</li>
-              <li><b>Space / M / F:</b> Feed Pellets, Toss Mackerel, Activate 2x Golden Frenzy.</li>
-              <li><b>B / H:</b> Open Speedboat Market (B) or Helicopter Import (H).</li>
-              <li><b>P / R / S / Esc:</b> Pause (P), Restart Island (R), Quick-Save (S), Close Modal (Esc).</li>
-              <li><b>Coast Guard Rescue:</b> If all fish are lost with under $100 and empty stock, a free care package prevents soft-locks.</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-    `);
-  }
-
-  function openAwardsModal() {
-    const cards = AWARDS_LIST.map((aw) => {
-      const earned = !!profile.awards[aw.id];
-      return `
-        <div class="flex items-center gap-3 p-3 rounded-xl border-2 ${earned ? 'bg-[#ffffff] border-[#d97706]' : 'bg-[#e5d5b5]/60 border-[#9e7339] opacity-70'}">
-          <div class="w-11 h-11 rounded-full flex items-center justify-center text-xl ${earned ? 'bg-amber-300 border-2 border-amber-600' : 'bg-stone-300'}">${aw.icon}</div>
-          <div>
-            <div class="font-extrabold text-[#261403]">${aw.title} ${earned ? '• Unlocked' : '• Locked'}</div>
-            <div class="text-xs font-medium text-[#5a340b]">${aw.desc}</div>
-          </div>
-        </div>
-      `;
-    }).join('');
-    showModal('Royal Aquarium Awards & Trophies', `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">${cards}</div>`);
-  }
-
-  function openOptionsModal() {
-    const volPct = Math.round((profile.audio?.volume ?? 0.75) * 100);
-    showModal('Game Options & Audio Controls', `
-      <div class="flex flex-col gap-3">
-        <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-[#ffffff] border-2 border-[#b5894c]">
-          <div>
-            <div class="font-extrabold text-[#261403]">Save & Load / Cross-Device Transfer</div>
-            <div class="text-xs font-medium text-[#5a340b]">Manage local browser checkpoints, portable Base64 codes, and JSON backups.</div>
-          </div>
-          <button id="btnModalOpenSaveManager" type="button" class="glossy-green-btn px-4 py-2 rounded-xl text-xs font-extrabold">Open Save Manager</button>
-        </div>
-
-        <div class="p-3.5 rounded-xl bg-[#ffffff] border-2 border-[#b5894c] flex flex-col gap-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div class="font-extrabold text-[#261403]">Audio Mixer (SFX & Tropical BGM)</div>
-              <div class="text-xs font-medium text-[#5a340b]">Toggle sound effects or marimba music independently.</div>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <button id="btnToggleSfx" type="button" class="${sfx.sfxEnabled ? 'glossy-green-btn' : 'glossy-blue-btn'} px-3 py-1.5 rounded-xl text-xs font-extrabold">SFX: ${sfx.sfxEnabled ? 'ON' : 'OFF'}</button>
-              <button id="btnToggleBgm" type="button" class="${sfx.bgmEnabled ? 'glossy-green-btn' : 'glossy-blue-btn'} px-3 py-1.5 rounded-xl text-xs font-extrabold">Music: ${sfx.bgmEnabled ? 'ON' : 'OFF'}</button>
-            </div>
-          </div>
-          <div class="flex items-center gap-3">
-            <label for="rngMasterVolume" class="text-xs font-bold text-[#261403] whitespace-nowrap">Volume (<span id="lblMasterVol">${volPct}%</span>)</label>
-            <input id="rngMasterVolume" type="range" min="0" max="100" value="${volPct}" class="flex-1 accent-[#0284c7]" />
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-[#ffffff] border-2 border-[#b5894c]">
-          <div>
-            <div class="font-extrabold text-[#261403]">WebGL 3D Ocean Shader (Three.js)</div>
-            <div class="text-xs font-medium text-[#5a340b]">Real-time wave caustics, sun-glitter &amp; 3D sparkles (turn OFF for battery saver).</div>
-          </div>
-          <button id="btnToggleWebgl" type="button" class="${profile.graphics?.webglWater !== false ? 'glossy-green-btn' : 'glossy-blue-btn'} px-3.5 py-1.5 rounded-xl text-xs font-extrabold">${profile.graphics?.webglWater !== false ? '3D Water: ON' : '3D Water: OFF'}</button>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-[#ffffff] border-2 border-[#b5894c]">
-          <div>
-            <div class="font-extrabold text-[#261403]">Unlock All ${CAREER_LEVELS.length} Islands (6 Acts) + 60 Bonus Stars</div>
-            <div class="text-xs font-medium text-[#5a340b]">Jump directly to Sunken Atlantis or Poseidon's Odyssey and test Lv.5 fleet upgrades.</div>
-          </div>
-          <button id="btnUnlockAllSandbox" type="button" class="glossy-amber-btn px-4 py-2 rounded-xl text-xs font-extrabold">Unlock All 36 & +60 Stars</button>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-[#ffffff] border-2 border-[#b5894c]">
-          <div>
-            <div class="font-extrabold text-[#261403]">Reset Local Browser Save</div>
-            <div class="text-xs font-medium text-[#5a340b]">Reset career stars, upgrades, and unlocked islands back to Island 1.</div>
-          </div>
-          <button id="btnResetProfile" type="button" class="glossy-red-btn px-4 py-2 rounded-xl text-xs font-extrabold">Reset Save</button>
-        </div>
-      </div>
-    `);
-
-    const body = document.getElementById('modalBody');
-    body.querySelector('#btnModalOpenSaveManager')?.addEventListener('click', openSaveLoadModal);
-    body.querySelector('#btnToggleWebgl')?.addEventListener('click', () => {
-      profile.graphics = profile.graphics || { webglWater: true };
-      profile.graphics.webglWater = profile.graphics.webglWater === false;
-      if (backdrop) backdrop.setEnabled(profile.graphics.webglWater);
-      saveProfile();
-      drawPondScene();
-      openOptionsModal();
-    });
-    body.querySelector('#btnToggleSfx')?.addEventListener('click', () => {
-      profile.audio.sfxEnabled = !profile.audio.sfxEnabled;
-      sfx.configure(profile.audio);
-      updateAudioButtonUI();
-      saveProfile();
-      openOptionsModal();
-    });
-    body.querySelector('#btnToggleBgm')?.addEventListener('click', () => {
-      profile.audio.bgmEnabled = !profile.audio.bgmEnabled;
-      sfx.configure(profile.audio);
-      updateAudioButtonUI();
-      saveProfile();
-      openOptionsModal();
-    });
-    body.querySelector('#rngMasterVolume')?.addEventListener('input', (ev) => {
-      const pct = parseInt(ev.target.value, 10);
-      profile.audio.volume = pct / 100;
-      sfx.configure(profile.audio);
-      const lbl = body.querySelector('#lblMasterVol');
-      if (lbl) lbl.textContent = `${pct}%`;
-      saveProfile();
-    });
-    body.querySelector('#btnUnlockAllSandbox')?.addEventListener('click', () => {
-      profile.unlockedLevel = CAREER_LEVELS.length;
-      profile.stars += 60;
-      sfx.fanfare();
-      saveProfile();
-      showToast(`All ${CAREER_LEVELS.length} Islands unlocked + 60 Stars added!`);
-      closeModal();
-    });
-    body.querySelector('#btnResetProfile')?.addEventListener('click', () => {
-      profile = JSON.parse(JSON.stringify(DEFAULT_PROFILE));
-      syncProfileVisualsAndAudio();
-      clearSavedSession();
-      saveProfile();
-      showToast('Local save profile reset to Island 1.');
-      closeModal();
-    });
-  }
-
-  function openLevelCompleteModal(medal, bonusStars) {
-    const nextLvl = gameState.currentLevelNum + 1;
-    const hasNext = nextLvl <= CAREER_LEVELS.length;
-    const medalIcon = medal === 'Gold' ? '🥇' : (medal === 'Silver' ? '🥈' : '🥉');
-
-    showModal('Pond Victory!', `
-      <div class="flex flex-col items-center text-center gap-3 py-2">
-        <div id="victoryMedalIcon" class="text-5xl inline-block">${medalIcon}</div>
-        <h4 class="text-2xl font-extrabold text-[#261403]">Island ${escapeHtml(gameState.currentLevelNum)} Complete — ${escapeHtml(medal)} Medal!</h4>
-        <p class="text-sm font-medium text-[#5a340b]">Your Time: <b>${escapeHtml(formatTime(gameState.elapsedTime))}</b> (Gold Target: ${escapeHtml(formatTime(gameState.goldTargetTime))})</p>
-        <div class="px-4 py-2 rounded-full bg-amber-300 border-2 border-amber-600 font-extrabold text-[#261403]">
-          +${escapeHtml(bonusStars)} Career Stars Earned (Total: ${escapeHtml(profile.stars)} Stars)
-        </div>
-        <div class="flex flex-wrap items-center justify-center gap-3 mt-2">
-          <button id="btnWinMap" type="button" class="glossy-blue-btn px-5 py-2.5 rounded-full text-sm font-extrabold">Island Map</button>
-          <button id="btnWinShop" type="button" class="glossy-amber-btn px-5 py-2.5 rounded-full text-sm font-extrabold">Upgrade Shop</button>
-          ${hasNext ? `<button id="btnWinNext" type="button" class="glossy-green-btn px-6 py-2.5 rounded-full text-sm font-extrabold">Play Island ${nextLvl}</button>` : ''}
-        </div>
-      </div>
-    `);
-
-    const body = document.getElementById('modalBody');
-    const medalEl = body.querySelector('#victoryMedalIcon');
-    if (medalEl && window.gsap && !prefersReducedMotion()) {
-      window.gsap.fromTo(medalEl, { scale: 0.3, rotate: -18 }, { scale: 1, rotate: 0, duration: 0.6, ease: 'elastic.out(1, 0.5)' });
-    }
-    body.querySelector('#btnWinMap')?.addEventListener('click', () => {
-      closeModal();
-      showMapScreen();
-    });
-    body.querySelector('#btnWinShop')?.addEventListener('click', openUpgradeShopModal);
-    body.querySelector('#btnWinNext')?.addEventListener('click', () => {
-      closeModal();
-      startPondLevel(nextLvl, 'career');
-    });
-  }
+  const {
+    isModalOpen,
+    closeModal,
+    requestRestartLevel,
+    openBoatMarketModal,
+    openHelicopterModal,
+    openUpgradeShopModal,
+    openSaveLoadModal,
+    openGuideModal,
+    openAwardsModal,
+    openOptionsModal,
+    openLevelCompleteModal
+  } = createModalController({
+    data: window.LagoonData,
+    save: window.LagoonSave,
+    sfx,
+    gameState,
+    getProfile: () => profile,
+    setProfile: (next) => { profile = next; },
+    getBackdrop: () => backdrop,
+    prefersReducedMotion,
+    formatTime,
+    showToast,
+    getUpgradeLevel,
+    getWarehouseUsed,
+    getWarehouseCapacity,
+    getBoatDuration,
+    getBoatSaleBonusMult,
+    getHeliDuration,
+    getHeliCostMult,
+    getItemImportCost,
+    performEquipmentUpgrade,
+    saveProfile,
+    saveActiveSession,
+    getSavedSessionMetadata,
+    clearSavedSession,
+    resumeSavedSession,
+    exportSaveBundleString,
+    parseSaveBundleString,
+    applySaveBundle,
+    startPondLevel,
+    completeBoatArrival,
+    completeHeliArrival,
+    dispatchBoatWithCoins,
+    syncProfileVisualsAndAudio,
+    ensureWebglBackdrop,
+    updatePauseButtonUI,
+    updateAudioButtonUI,
+    updatePondHud,
+    drawPondScene,
+    showMapScreen
+  });
 
   // --- 14. NAVIGATION & CAREER MAP ---
   function updateTitleAndMapUI() {
@@ -2569,50 +2060,38 @@
             ? '<span class="inline-flex items-center gap-0.5 text-amber-300" title="Bronze Medal"><svg width="13" height="13" class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ico-star"/></svg>Bronze</span>'
             : (unlocked
               ? '<span class="inline-flex items-center gap-0.5 text-[#7ce8ff]"><svg width="13" height="13" class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ico-play"/></svg>Open</span>'
-              : '<span class="inline-flex items-center gap-0.5 text-amber-100/75" aria-label="Locked"><svg width="13" height="13" class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ico-lock"/></svg></span>')));
+              : '<span class="inline-flex items-center gap-0.5 text-[#fff9eb]" aria-label="Locked"><svg width="13" height="13" class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ico-lock"/></svg></span>')));
       const hasCheckpointHere = savedSnap && savedSnap.mode === 'career' && savedSnap.currentLevelNum === lvl.level;
+      const actLabel = (ACT_NAMES[lvl.act] || 'Act').split(':')[0];
+      const goalCount = Object.keys(lvl.goals).length;
 
-      const goalIcons = Object.keys(lvl.goals).map((k) => {
-        if (k === 'coins') return '$';
-        return ITEMS_DATA[k]?.emoji || ANIMALS_DATA[k]?.emoji || '•';
-      }).join(' ');
-
-      const card = document.createElement('div');
-      card.className = `island-card wood-frame rounded-xl p-2.5 flex flex-col justify-between gap-1.5 ${unlocked ? 'cursor-pointer' : 'opacity-65 cursor-not-allowed'}`;
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `island-card wood-frame rounded-xl p-3 text-left flex flex-col justify-between gap-2 ${unlocked ? 'cursor-pointer' : 'opacity-70 cursor-not-allowed'}`;
       card.dataset.unlocked = unlocked ? 'true' : 'false';
-      if (unlocked) {
-        card.tabIndex = 0;
-        card.setAttribute('role', 'button');
-        card.setAttribute('aria-label', `${hasCheckpointHere ? 'Resume' : 'Play'} Island ${lvl.level}: ${lvl.title}`);
-      }
+      card.disabled = !unlocked;
+      card.setAttribute('aria-label', `${unlocked ? (hasCheckpointHere ? 'Resume' : 'Play') : 'Locked'} Island ${lvl.level}: ${lvl.title}`);
       card.innerHTML = `
-        <div class="flex items-center justify-between gap-1">
-          <span class="px-2 py-0.5 rounded-full bg-[#3d2105] text-[#ffef7a] text-[11px] font-extrabold">Island ${lvl.level} • ${(ACT_NAMES[lvl.act] || 'Act').split(':')[0]}</span>
-          <span class="text-[11px] font-extrabold text-[#ffef7a]">${hasCheckpointHere ? 'Saved' : medalBadge}</span>
+        <div class="flex items-center justify-between gap-1 w-full">
+          <span class="px-2 py-0.5 rounded-full bg-[#3d2105] text-[#ffef7a] text-xs font-semibold">Island ${lvl.level} | ${escapeHtml(actLabel)}</span>
+          <span class="text-xs font-semibold text-[#ffef7a]">${hasCheckpointHere ? 'Saved' : medalBadge}</span>
         </div>
-        <div>
-          <div class="font-extrabold text-sm text-[#ffffff] leading-snug">${lvl.title}</div>
-          <div class="text-xs font-medium text-[#ffebb3] line-clamp-1">${lvl.subtitle}</div>
+        <div class="w-full">
+          <div class="font-bold text-sm text-[#ffffff] leading-snug">${escapeHtml(lvl.title)}</div>
+          <div class="text-xs font-medium text-[#ffebb3] line-clamp-1">${escapeHtml(lvl.subtitle)}</div>
         </div>
-        <div class="flex items-center justify-between pt-1.5 border-t border-[#784614]">
-          <span class="text-xs font-bold text-[#fff8dc] tabular-nums" title="Gold Target: ${formatTime(lvl.goldTime)}">${goalIcons} • ${formatTime(lvl.goldTime)}</span>
-          <button type="button" tabindex="-1" class="${unlocked ? 'glossy-green-btn' : 'glossy-blue-btn'} px-3 py-0.5 rounded-full text-xs font-extrabold" ${!unlocked ? 'disabled' : ''}>
+        <div class="flex items-center justify-between w-full pt-1.5 border-t border-[#784614]">
+          <span class="text-xs font-semibold text-[#fff9eb] tabular-nums" title="Gold Target: ${formatTime(lvl.goldTime)}">${goalCount} ${goalCount === 1 ? 'goal' : 'goals'} | Gold ${formatTime(lvl.goldTime)}</span>
+          <span class="${unlocked ? 'glossy-green-btn' : 'glossy-blue-btn'} px-3 py-0.5 rounded-full text-xs font-semibold">
             ${hasCheckpointHere ? 'Resume' : (unlocked ? 'Play' : 'Locked')}
-          </button>
+          </span>
         </div>
       `;
       if (unlocked) {
-        const launch = () => {
+        card.addEventListener('click', () => {
           sfx.uiClick();
           if (hasCheckpointHere) resumeSavedSession();
           else startPondLevel(lvl.level, 'career');
-        };
-        card.addEventListener('click', launch);
-        card.addEventListener('keydown', (ev) => {
-          if (ev.key === 'Enter' || ev.key === ' ') {
-            ev.preventDefault();
-            launch();
-          }
         });
       }
       mapGrid.appendChild(card);
@@ -2624,8 +2103,8 @@
         window.gsap.killTweensOf(cards);
         window.gsap.fromTo(
           cards,
-          { opacity: 0, y: 12, scale: 0.97 },
-          { opacity: 1, y: 0, scale: 1, duration: 0.28, stagger: { amount: 0.22, from: 'start' }, ease: 'back.out(1.3)', clearProps: 'transform,opacity' }
+          { opacity: 0, y: 10, scale: 0.96 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.24, stagger: { amount: 0.18, from: 'start' }, ease: 'power3.out', clearProps: 'transform,opacity' }
         );
       }
     }
@@ -2728,14 +2207,6 @@
   // --- 16. WIRE UP ALL CONTROLS & KEYBOARD SHORTCUTS ---
   window.addEventListener('load', () => {
     loadProfile();
-    const webglCanvas = document.getElementById('webglBackdrop');
-    if (BackdropRenderer && webglCanvas) {
-      backdrop = new BackdropRenderer(webglCanvas);
-      if (backdrop.init()) {
-        backdrop.setEnabled(profile.graphics?.webglWater !== false);
-        backdrop.setAmbience(profile.ambience || 'day', true);
-      }
-    }
     updateAudioButtonUI();
     const ambLabels = { day: 'Day', sunset: 'Sunset', night: 'Night' };
     const ambLbl = document.getElementById('ambienceLabel');
@@ -2759,6 +2230,14 @@
         sfx.setSuspended(false);
       }
     });
+    window.addEventListener('storage', (e) => {
+      if (e.key !== SAVE_PROFILE_KEY && e.key !== SAVE_SESSION_KEY) return;
+      if (!storageConflictDetected) {
+        storageConflictDetected = true;
+        updateAutoSaveBadge('conflict', 'Tab Conflict');
+        showToast('Save updated in another tab — auto-save paused here. Reload or Save manually to take over.');
+      }
+    });
     window.addEventListener('beforeunload', () => {
       if (gameState.screen === 'pond' && !gameState.levelCompleteTriggered) saveActiveSession(false);
       if (backdrop) backdrop.dispose();
@@ -2779,11 +2258,17 @@
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Tab' && isModalOpen()) {
         const overlay = document.getElementById('modalOverlay');
-        const focusables = [...overlay.querySelectorAll('button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((el) => el.offsetParent !== null);
+        const focusables = [...overlay.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((el) => {
+          const style = window.getComputedStyle(el);
+          return style.display !== 'none' && style.visibility !== 'hidden';
+        });
         if (focusables.length > 0) {
           const first = focusables[0];
           const last = focusables[focusables.length - 1];
-          if (e.shiftKey && document.activeElement === first) {
+          if (!overlay.contains(document.activeElement)) {
+            e.preventDefault();
+            first.focus();
+          } else if (e.shiftKey && document.activeElement === first) {
             e.preventDefault();
             last.focus();
           } else if (!e.shiftKey && document.activeElement === last) {
@@ -2827,15 +2312,15 @@
       } else if (lower === 'h') {
         openHelicopterModal();
       } else if (lower === 's') {
-        saveProfile();
-        saveActiveSession(true);
+        saveProfile(true);
+        saveActiveSession(true, true);
       } else if (lower === 'p') {
         gameState.paused = !gameState.paused;
         if (gameState.paused) saveActiveSession(false);
         updatePauseButtonUI();
         showToast(gameState.paused ? 'Game Paused & Saved' : 'Game Resumed');
       } else if (lower === 'r') {
-        startPondLevel(gameState.currentLevelNum, gameState.mode);
+        requestRestartLevel();
       }
     });
 
@@ -2891,17 +2376,31 @@
     document.getElementById('btnMapToTitle').addEventListener('click', showTitleScreen);
     document.getElementById('btnMapEndless').addEventListener('click', () => startPondLevel(99, 'endless'));
 
-    document.querySelectorAll('#mapActFilterBar button').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        selectedMapActFilter = btn.dataset.actFilter;
-        document.querySelectorAll('#mapActFilterBar button').forEach((b) => {
-          const active = b.dataset.actFilter === selectedMapActFilter;
-          b.setAttribute('aria-selected', active ? 'true' : 'false');
-          b.className = active
-            ? 'glossy-amber-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold'
-            : 'glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold';
-        });
-        updateTitleAndMapUI();
+    const actFilterBtns = [...document.querySelectorAll('#mapActFilterBar button')];
+    const activateActTab = (btn) => {
+      selectedMapActFilter = btn.dataset.actFilter;
+      actFilterBtns.forEach((b) => {
+        const active = b.dataset.actFilter === selectedMapActFilter;
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+        b.className = active
+          ? 'hud-compact-btn glossy-amber-btn px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold'
+          : 'hud-compact-btn glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold';
+      });
+      updateTitleAndMapUI();
+    };
+    actFilterBtns.forEach((btn, idx) => {
+      btn.addEventListener('click', () => activateActTab(btn));
+      btn.addEventListener('keydown', (e) => {
+        let nextIdx = -1;
+        if (e.key === 'ArrowRight') nextIdx = (idx + 1) % actFilterBtns.length;
+        else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + actFilterBtns.length) % actFilterBtns.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = actFilterBtns.length - 1;
+        if (nextIdx !== -1) {
+          e.preventDefault();
+          actFilterBtns[nextIdx].focus();
+          activateActTab(actFilterBtns[nextIdx]);
+        }
       });
     });
 
@@ -2920,8 +2419,8 @@
     });
     document.getElementById('btnAmbienceToggle').addEventListener('click', cycleAmbienceMode);
     document.getElementById('btnQuickSavePond').addEventListener('click', () => {
-      saveProfile();
-      saveActiveSession(true);
+      saveProfile(true);
+      saveActiveSession(true, true);
       openSaveLoadModal();
     });
     document.getElementById('btnFullscreenToggle').addEventListener('click', toggleFullscreenMode);
@@ -2935,21 +2434,12 @@
       updatePauseButtonUI();
       showToast(gameState.paused ? 'Game Paused & Checkpoint Saved' : 'Game Resumed');
     });
-    document.getElementById('btnRestartLevel').addEventListener('click', () => {
-      startPondLevel(gameState.currentLevelNum, gameState.mode);
-    });
+    document.getElementById('btnRestartLevel').addEventListener('click', requestRestartLevel);
 
-    // Pier dock click + keyboard Enter/Space support
+    // Native <button> dock triggers handle keyboard Enter/Space automatically
     const bindDockTrigger = (id, fn) => {
       const el = document.getElementById(id);
-      if (!el) return;
-      el.addEventListener('click', fn);
-      el.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          fn();
-        }
-      });
+      if (el) el.addEventListener('click', fn);
     };
     bindDockTrigger('boatDockWidget', openBoatMarketModal);
     bindDockTrigger('warehouseBar', openBoatMarketModal);

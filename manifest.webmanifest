@@ -1,0 +1,27 @@
+{
+  "id": "/",
+  "name": "Lagoon Frenzy: Gone Fishing",
+  "short_name": "Lagoon Frenzy",
+  "description": "Open-source, zero-database 2000s-style aquatic time-management and tycoon game in pure HTML5 Canvas and Web Audio.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0a385c",
+  "background_color": "#0a385c",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

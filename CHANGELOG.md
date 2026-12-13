@@ -7,14 +7,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
-- Optional Three.js WebGL 3D ocean shader backdrop with interactive ripple forwarding and WebGL context-loss handling (`src/webgl-backdrop.js`), plus GSAP HUD/modal motion choreography.
+- Prebuilt `src/tailwind.css` replacing the runtime Tailwind Play CDN, plus `manifest.webmanifest`, `robots.txt`, JSON-LD metadata, and `PERFORMANCE.md`.
+- Hardened zero-dependency local dev server (`scripts/dev-server.mjs`) with realpath symlink containment, stream error handling, and explicit HTTP timeouts.
+- Modular accessible modal controller (`src/modals.js`) extracted from `src/game.js`.
+- Optional Three.js WebGL 3D ocean shader backdrop (lazy-loaded on pond entry with SHA-512 SRI and `10s` timeout) with interactive ripple forwarding and WebGL context-loss handling (`src/webgl-backdrop.js`), plus GSAP HUD/modal motion choreography.
 - Fixed-timestep (`1/60s`) simulation loop, `visibilitychange` auto-pause and audio suspension, swipe collection trail ribbon, and hover target ring.
-- Dedicated save schema sanitizer, HTML escaping helper, and `TextEncoder`/`TextDecoder` Base64 codec (`src/save-sanitizer.js`).
-- `Content-Security-Policy`, `X-Frame-Options: DENY`, and `Permissions-Policy` headers in `vercel.json`, plus SHA-512 SRI hashes on Three.js and GSAP CDN scripts.
+- Dedicated save schema sanitizer, HTML escaping helper, and `TextEncoder`/`TextDecoder` Base64 codec (`src/save-sanitizer.js`), plus atomic rollback on save import failures and cross-tab `storage` conflict detection.
+- `Content-Security-Policy`, `Strict-Transport-Security`, `Cross-Origin-Opener-Policy`, `X-Frame-Options: DENY`, and `Permissions-Policy` headers in `vercel.json`, plus SHA-512 SRI hashes on Three.js and GSAP CDN scripts.
 
 ### Changed
+- Converted all 12 sprites and 4 painted backdrops to WebP and removed 15 superseded legacy PNG/JPG assets (`-298.6 KB`).
 - Pinned GitHub Actions in `.github/workflows/ci.yml` to immutable 40-character commit SHAs.
-- Expanded `tests/smoke.mjs` to 16 deterministic checks covering WebGL backdrop exports, audio suspension, save sanitization, CSP/SRI invariants, and SHA-pinned CI actions.
+- Expanded `tests/smoke.mjs` to 20 deterministic checks covering WebGL backdrop exports, modal controller wiring, audio suspension, save sanitization, CSP/SRI invariants, reliability guards, and SHA-pinned CI actions.
 
 ## [2.1.0] - 2026-12-02
 

@@ -25,6 +25,7 @@ const data = require(path.join(ROOT, 'src', 'data.js'));
 const audio = require(path.join(ROOT, 'src', 'audio.js'));
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const gameSrc = fs.readFileSync(path.join(ROOT, 'src', 'game.js'), 'utf8');
+const modalsSrc = fs.readFileSync(path.join(ROOT, 'src', 'modals.js'), 'utf8');
 const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
 
 test('data.js exports all core registries', () => {
@@ -149,6 +150,20 @@ test('UI/UX accessibility invariants in index.html and src/styles.css', () => {
   assert.ok(css.includes('touch-action: manipulation'), 'Missing touch-action: manipulation in src/styles.css');
   assert.ok(css.includes('prefers-reduced-motion: reduce'), 'Missing prefers-reduced-motion media query in src/styles.css');
   assert.ok(css.includes('env(safe-area-inset-top)'), 'Missing safe-area-inset-top in src/styles.css');
+  assert.ok(css.includes('@media (hover: hover) and (pointer: fine)'), 'Missing hover media-query gate in src/styles.css');
+  assert.ok(css.includes('-webkit-tap-highlight-color: transparent'), 'Missing tap-highlight-color reset in src/styles.css');
+  assert.ok(css.includes('cubic-bezier(0.23, 1, 0.32, 1)'), 'Missing ease-out curve in src/styles.css');
+  assert.ok(css.includes('font-size: 16px'), 'Missing 16px input zoom prevention in src/styles.css');
+  assert.ok(css.includes('a:focus-visible'), 'Missing a:focus-visible focus ring in src/styles.css');
+  assert.ok(css.includes('.sr-only'), 'Missing .sr-only utility for accessible file inputs in src/styles.css');
+  assert.ok(!css.includes('transition: width'), 'Layout-property transition: width should be replaced with composite transform: scaleX()');
+  assert.ok(gameSrc.includes("e.key === 'ArrowRight'") && gameSrc.includes("e.key === 'ArrowLeft'"), 'Missing WAI-ARIA Arrow-key navigation on #mapActFilterBar tablist');
+  assert.ok(modalsSrc.includes('id="inputUploadSaveJson"') && modalsSrc.includes('class="sr-only"'), 'Upload .JSON input must use sr-only for keyboard reachability');
+  assert.ok(!css.includes('-webkit-background-clip: text'), 'Gradient-clipped text should be removed from src/styles.css');
+  assert.ok(!html.includes('transition-all'), 'transition-all should be replaced with explicit transition properties in index.html');
+  assert.ok(/<button\s+id=["']boatDockWidget["']/.test(html), 'boatDockWidget should be a native <button>');
+  assert.ok(/<button\s+id=["']warehouseBar["']/.test(html), 'warehouseBar should be a native <button>');
+  assert.ok(/<button\s+id=["']heliDockWidget["']/.test(html), 'heliDockWidget should be a native <button>');
   assert.ok(/role=["']dialog["']/.test(html) && /aria-modal=["']true["']/.test(html), 'Missing dialog ARIA attributes on modalOverlay');
   assert.ok(/role=["']tab["']/.test(html) && /aria-selected=["']true["']/.test(html), 'Missing tab ARIA attributes on mapActFilterBar');
   assert.ok(/aria-pressed=["']false["']/.test(html), 'Missing aria-pressed on toggle buttons');
@@ -235,6 +250,9 @@ test('save-sanitizer.js rejects untrusted markup in numeric fields and round-tri
   const decoded = save.decodeSaveBundle(encoded);
   assert.equal(decoded.profile.playerName, 'Captain 🌊');
   assert.equal(decoded.session.currentLevelNum, 3);
+  assert.equal(save.decodeSaveBundle('{bad json'), null);
+  assert.equal(save.decodeSaveBundle('!!!not-base64!!!'), null);
+  assert.equal(save.decodeSaveBundle(Buffer.from('not json at all').toString('base64')), null);
   assert.ok(!gameSrc.includes('unescape(') && !gameSrc.includes('escape(atob('), 'Deprecated escape/unescape should not appear in src/game.js');
 });
 
@@ -243,13 +261,58 @@ test('security hardening invariants hold in index.html, vercel.json, and CI work
   const globalHeaders = vercelCfg.headers.find((h) => h.source === '/(.*)')?.headers || [];
   const headerMap = Object.fromEntries(globalHeaders.map((h) => [h.key, h.value]));
   assert.ok(headerMap['Content-Security-Policy']?.includes("frame-ancestors 'none'"), 'Missing CSP frame-ancestors in vercel.json');
+  assert.ok(!headerMap['Content-Security-Policy']?.includes('cdn.tailwindcss.com'), 'Tailwind Play CDN should be removed from CSP script-src');
+  assert.ok(
+    headerMap['Content-Security-Policy']?.includes('https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js'),
+    'CSP script-src should pin exact three.min.js URL'
+  );
+  assert.ok(
+    headerMap['Content-Security-Policy']?.includes('https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'),
+    'CSP script-src should pin exact gsap.min.js URL'
+  );
+  assert.equal(headerMap['Strict-Transport-Security'], 'max-age=31536000; includeSubDomains');
+  assert.equal(headerMap['Cross-Origin-Opener-Policy'], 'same-origin');
   assert.equal(headerMap['X-Frame-Options'], 'DENY');
   assert.equal(headerMap['X-Content-Type-Options'], 'nosniff');
   assert.equal(headerMap['Referrer-Policy'], 'strict-origin-when-cross-origin');
 
-  assert.ok(/three\.min\.js["'][^>]*integrity=["']sha512-/.test(html), 'Missing SHA-512 SRI hash on three.min.js');
+  assert.ok(!html.includes('cdn.tailwindcss.com'), 'Tailwind Play CDN script should be removed from index.html');
+  assert.ok(html.includes('href="src/tailwind.css"'), 'Prebuilt src/tailwind.css link missing from index.html');
+  assert.ok(
+    /fonts\.googleapis\.com[^>]*crossorigin=["']anonymous["'][^>]*referrerpolicy=["']no-referrer["']/.test(html),
+    'Google Fonts stylesheet missing crossorigin and referrerpolicy attributes'
+  );
+  assert.ok(!/three\.min\.js/i.test(html), 'three.min.js should be lazy-loaded on pond entry, not eagerly in index.html');
+  assert.ok(
+    gameSrc.includes('https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js') &&
+    gameSrc.includes('sha512-vnmn/Qqn6aG0POAc9mIGzjq0IybrvxJXYDafNvp9JSnDGxeF3pbkSqLvf+YGd5ku63pT7sa/jxHn7/d0mU8+tA==') &&
+    gameSrc.includes("script.crossOrigin = 'anonymous'") &&
+    gameSrc.includes("script.referrerPolicy = 'no-referrer'"),
+    'src/game.js must lazy-load three.min.js with SHA-512 SRI, crossorigin, and referrerpolicy'
+  );
   assert.ok(/gsap\.min\.js["'][^>]*integrity=["']sha512-/.test(html), 'Missing SHA-512 SRI hash on gsap.min.js');
-  assert.ok(!/<script\b(?![^>]*\bsrc=)[^>]*>/i.test(html), 'Unexpected inline <script> block in index.html');
+  assert.ok(!/<script\b(?![^>]*\bsrc=)(?![^>]*\btype=["']application\/ld\+json["'])[^>]*>/i.test(html), 'Unexpected executable inline <script> block in index.html');
+  assert.ok(html.includes('type="application/ld+json"'), 'Missing JSON-LD structured data in index.html');
+  assert.ok(html.includes('rel="canonical"'), 'Missing canonical link in index.html');
+  assert.ok(html.includes('rel="manifest"'), 'Missing PWA manifest link in index.html');
+  assert.ok(html.includes('fetchpriority="high"'), 'Missing high-priority LCP hero preload in index.html');
+  assert.ok(!/google-analytics|googletagmanager|gtag|plausible|umami/i.test(html), 'Unexpected analytics script in index.html');
+  assert.ok(fs.existsSync(path.join(ROOT, 'robots.txt')), 'Missing robots.txt');
+  const ldMatch = html.match(/<script\s+type=["']application\/ld\+json["']>\s*([\s\S]*?)\s*<\/script>/i);
+  assert.ok(ldMatch, 'Missing JSON-LD script block in index.html');
+  const ldJson = JSON.parse(ldMatch[1]);
+  assert.ok(Array.isArray(ldJson['@type']) && ldJson['@type'].includes('VideoGame') && Array.isArray(ldJson.featureList) && ldJson.featureList.length >= 4, 'JSON-LD missing VideoGame type or featureList');
+  assert.ok(fs.existsSync(path.join(ROOT, 'manifest.webmanifest')), 'Missing manifest.webmanifest');
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
+  assert.ok(manifest.name && manifest.theme_color && Array.isArray(manifest.icons) && manifest.icons.length >= 2, 'Invalid manifest.webmanifest');
+  for (const icon of manifest.icons) {
+    const iconPath = path.join(ROOT, icon.src.replace(/^\//, ''));
+    assert.ok(fs.existsSync(iconPath), `Missing manifest icon: ${icon.src}`);
+  }
+
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  assert.ok(!pkg.scripts.start.includes('npx serve') && !pkg.scripts.dev.includes('npx serve'), 'Unpinned npx serve should be replaced with local server');
+  assert.ok(fs.existsSync(path.join(ROOT, 'scripts', 'dev-server.mjs')), 'Missing scripts/dev-server.mjs');
 
   const ciYml = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
   const usesLines = [...ciYml.matchAll(/uses:\s*([^\s#]+)/g)].map((m) => m[1]);
@@ -265,16 +328,107 @@ test('UX, simulation, and WCAG gap regressions stay fixed', () => {
   assert.ok(!html.includes('backdrop-blur-xs'), 'Invalid Tailwind v3 class backdrop-blur-xs found in index.html');
   assert.ok(gameSrc.includes('function completeBoatArrival()'), 'Missing direct completeBoatArrival helper');
   assert.ok(gameSrc.includes('function completeHeliArrival()'), 'Missing direct completeHeliArrival helper');
-  assert.ok(gameSrc.includes('let pausedBeforeModal = false;'), 'Missing pausedBeforeModal preservation');
+  assert.ok(modalsSrc.includes('let pausedBeforeModal = false;'), 'Missing pausedBeforeModal preservation in src/modals.js');
   assert.ok(gameSrc.includes('function syncProfileVisualsAndAudio()'), 'Missing syncProfileVisualsAndAudio helper');
   assert.ok(gameSrc.includes('backdrop.dispose()'), 'Missing WebGL backdrop.dispose() on beforeunload');
 });
 
 test('renderer.js exports modular 2D Canvas drawing helpers', () => {
   const renderer = require(path.join(ROOT, 'src', 'renderer.js'));
+  const rendererSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer.js'), 'utf8');
   assert.equal(typeof renderer.drawPondScene, 'function');
   assert.equal(typeof renderer.drawCanvasLabel, 'function');
   assert.equal(typeof renderer.drawPricePill, 'function');
+  assert.ok(rendererSrc.includes('"Nunito"'), 'renderer.js Canvas labels should use the loaded Nunito font');
+  assert.ok(!rendererSrc.includes('Plus Jakarta Sans'), 'renderer.js should not reference unloaded Plus Jakarta Sans font');
+});
+
+test('modals.js exports createModalController factory and references valid DOM IDs & SVG symbols', () => {
+  const modals = require(path.join(ROOT, 'src', 'modals.js'));
+  assert.equal(typeof modals.createModalController, 'function');
+  const ids = [...new Set([...modalsSrc.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map((m) => m[1]))];
+  const missingIds = ids.filter((id) => !new RegExp(`id=["']${id}["']`).test(html));
+  assert.deepEqual(missingIds, [], `Modal DOM IDs missing from index.html: ${missingIds.join(', ')}`);
+  const symbols = [...new Set([...modalsSrc.matchAll(/#(ico-[a-z0-9-]+)/g)].map((m) => m[1]))];
+  const missingSyms = symbols.filter((sym) => !new RegExp(`id=["']${sym}["']`).test(html));
+  assert.deepEqual(missingSyms, [], `Modal SVG symbols missing from index.html: ${missingSyms.join(', ')}`);
+});
+
+test('production reliability & data-loss prevention guards hold in save-sanitizer.js, modals.js, and game.js', () => {
+  const save = require(path.join(ROOT, 'src', 'save-sanitizer.js'));
+  assert.equal(save.MAX_SAVE_STRING_LENGTH, 512 * 1024);
+  assert.ok(modalsSrc.includes('function openConfirmModal('), 'Missing openConfirmModal helper in src/modals.js');
+  assert.ok(modalsSrc.includes('function confirmAndImportSaveString('), 'Missing save import confirmation helper in src/modals.js');
+  assert.ok(modalsSrc.includes('function requestRestartLevel()'), 'Missing guarded requestRestartLevel helper in src/modals.js');
+  assert.ok(modalsSrc.includes('file.size > MAX_SAVE_STRING_LENGTH'), 'Missing pre-read JSON file size guard in src/modals.js');
+  assert.ok(gameSrc.includes('function updateAutoSaveBadge('), 'Missing visible auto-save badge helper');
+  assert.ok(gameSrc.includes('function handleStorageWriteError('), 'Missing storage write failure handler');
+  assert.ok(gameSrc.includes("addEventListener('storage'"), 'Missing cross-tab storage conflict listener');
+  assert.ok(!gameSrc.includes('setItem(LEGACY_PROFILE_KEY'), 'Redundant legacy profile write should be removed');
+  assert.ok(!gameSrc.includes('setItem(LEGACY_SESSION_KEY'), 'Redundant legacy session write should be removed');
+
+  const goalsIdx = gameSrc.indexOf('function checkLevelGoals()');
+  const goalsSlice = gameSrc.slice(goalsIdx, goalsIdx + 1600);
+  const saveIdx = goalsSlice.indexOf('const saved = saveProfile(true)');
+  const clearIdx = goalsSlice.indexOf('clearSavedSession()');
+  assert.ok(saveIdx !== -1 && clearIdx !== -1 && saveIdx < clearIdx, 'checkLevelGoals must persist profile before clearing checkpoint');
+
+  assert.ok(gameSrc.includes('THREE_LOAD_TIMEOUT_MS') && gameSrc.includes('clearTimeout(timer)'), 'loadThreeJs must enforce a bounded load timeout with cleanup');
+  const applyIdx = gameSrc.indexOf('function applySaveBundle(');
+  const applySlice = gameSrc.slice(applyIdx, applyIdx + 950);
+  assert.ok(applySlice.includes('const prevProfile = profile;') && applySlice.includes('profile = prevProfile;'), 'applySaveBundle must roll back profile on storage write failure');
+
+  const devServerSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'dev-server.mjs'), 'utf8');
+  assert.ok(devServerSrc.includes('fs.realpath(') && devServerSrc.includes('ROOT_REAL'), 'dev-server.mjs must enforce realpath symlink containment');
+  assert.ok(devServerSrc.includes("stream.on('error'"), 'dev-server.mjs must handle read stream errors');
+  assert.ok(
+    devServerSrc.includes('server.requestTimeout =') &&
+    devServerSrc.includes('server.headersTimeout =') &&
+    devServerSrc.includes('server.keepAliveTimeout ='),
+    'dev-server.mjs must configure explicit HTTP timeouts'
+  );
+});
+
+test('companion SEO/GEO static pages (guide.html, about.html) and victory summary button hold invariants', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'src', 'styles.css'), 'utf8');
+  const twCss = fs.readFileSync(path.join(ROOT, 'src', 'tailwind.css'), 'utf8');
+  const combinedCss = twCss + '\n' + css;
+
+  // 1. Companion pages must opt into scrollable layout (overriding global html,body overflow:hidden)
+  assert.ok(css.includes('html.doc-page') && css.includes('overflow-y: auto'), 'src/styles.css must allow vertical scrolling on .doc-page companion pages');
+
+  for (const [page, cleanRoute] of [['guide.html', '/guide'], ['about.html', '/about']]) {
+    const full = path.join(ROOT, page);
+    assert.ok(fs.existsSync(full), `Missing companion page: ${page}`);
+    const pageHtml = fs.readFileSync(full, 'utf8');
+    assert.ok(/<html[^>]*class="[^"]*\bdoc-page\b/.test(pageHtml), `${page} must include class="doc-page" on <html> so the page scrolls`);
+    assert.ok(pageHtml.includes(`rel="canonical" href="${cleanRoute}"`), `${page} canonical must use clean URL ${cleanRoute} matching vercel.json cleanUrls`);
+    assert.ok(!/google-analytics|googletagmanager|gtag|plausible|umami/i.test(pageHtml), `Unexpected analytics in ${page}`);
+    const ld = pageHtml.match(/<script\s+type=["']application\/ld\+json["']>\s*([\s\S]*?)\s*<\/script>/i);
+    assert.ok(ld, `${page} missing JSON-LD`);
+    const parsed = JSON.parse(ld[1]);
+    assert.ok(parsed['@context'] === 'https://schema.org' && parsed['@type'], `${page} invalid JSON-LD`);
+
+    // 2. Every utility class on companion pages must exist in src/tailwind.css or src/styles.css
+    const missingClasses = [];
+    for (const m of pageHtml.matchAll(/class="([^"]+)"/g)) {
+      for (const cls of m[1].trim().split(/\s+/)) {
+        if (!cls || cls === 'doc-page' || cls === 'group') continue;
+        const esc = cls.replace(/([:\[\]\/.#%(),])/g, '\\$1');
+        if (!combinedCss.includes('.' + esc) && !combinedCss.includes('.' + cls)) {
+          missingClasses.push(cls);
+        }
+      }
+    }
+    assert.deepEqual([...new Set(missingClasses)], [], `${page} uses uncompiled utility classes missing from src/tailwind.css: ${[...new Set(missingClasses)].join(', ')}`);
+  }
+
+  // 3. index.html links and dev-server.mjs must support clean URLs (/guide, /about)
+  assert.ok(html.includes('href="/guide"') && html.includes('href="/about"'), 'index.html must link to clean URLs /guide and /about matching vercel.json cleanUrls');
+  assert.ok(combinedCss.includes('.underline'), 'src/tailwind.css missing .underline utility used in index.html');
+  const devServerSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'dev-server.mjs'), 'utf8');
+  assert.ok(devServerSrc.includes(".html'") || devServerSrc.includes('.html`'), 'dev-server.mjs must resolve clean URLs (e.g. /guide -> guide.html)');
+  assert.ok(modalsSrc.includes('btnWinCopySummary'), 'Missing Copy Run Summary button in src/modals.js');
 });
 
 console.log(`\nSmoke suite finished: ${passed} checks passed.`);

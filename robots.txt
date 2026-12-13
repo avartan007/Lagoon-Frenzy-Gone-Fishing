@@ -1,0 +1,38 @@
+# Lagoon Frenzy: Gone Fishing — Robots & AI Crawler Policy
+# Replace the Sitemap path with your full production HTTPS origin when deploying to a custom domain.
+
+User-agent: *
+Allow: /
+Disallow: /scripts/
+Disallow: /tests/
+
+# Search & AI Citation Crawlers (Allowed for discovery)
+User-agent: Googlebot
+Allow: /
+
+User-agent: Applebot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+# AI Model Training Crawlers (Explicitly separated from search crawlers)
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: Applebot-Extended
+Disallow: /
+
+Sitemap: /sitemap.xml

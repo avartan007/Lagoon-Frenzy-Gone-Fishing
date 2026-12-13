@@ -5,11 +5,64 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0a385c" />
+  <meta name="robots" content="index, follow" />
   <title>Lagoon Frenzy: Gone Fishing — Open-Source Aquatic Tycoon</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <meta name="description" content="Lagoon Frenzy: Gone Fishing — An open-source, zero-database HTML5 Canvas aquatic tycoon game playable on mobile, iPad, and desktop." />
+  <!-- Replace canonical href with your full production HTTPS origin when deploying to a custom domain -->
+  <link rel="canonical" href="/" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Lagoon Frenzy: Gone Fishing" />
+  <meta property="og:title" content="Lagoon Frenzy: Gone Fishing — Open-Source Aquatic Tycoon" />
+  <meta property="og:description" content="Conquer 36 tropical islands across 6 acts in this open-source, zero-database HTML5 Canvas and Web Audio aquatic tycoon game." />
+  <meta property="og:image" content="assets/title_bg.jpg" />
+  <meta property="og:image:alt" content="Lagoon Frenzy: Gone Fishing tropical island lagoon title artwork" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Lagoon Frenzy: Gone Fishing — Open-Source Aquatic Tycoon" />
+  <meta name="twitter:description" content="Conquer 36 tropical islands across 6 acts in this open-source, zero-database HTML5 Canvas and Web Audio aquatic tycoon game." />
+  <meta name="twitter:image" content="assets/title_bg.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preload" as="image" href="assets/title_bg.webp" type="image/webp" fetchpriority="high" />
+  <link rel="stylesheet" href="src/tailwind.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;500;600;700&display=swap" rel="stylesheet" crossorigin="anonymous" referrerpolicy="no-referrer" />
   <link rel="stylesheet" href="src/styles.css" />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": ["WebApplication", "VideoGame"],
+      "name": "Lagoon Frenzy: Gone Fishing",
+      "description": "Lagoon Frenzy: Gone Fishing is an open-source, zero-database 2000s-style aquatic time-management and tycoon browser game built in pure HTML5 Canvas and Web Audio with 36 career islands, 7 shore factories, and offline-ready local browser saves.",
+      "applicationCategory": "GameApplication",
+      "genre": ["Time Management", "Tycoon", "Arcade"],
+      "playMode": "SinglePlayer",
+      "gamePlatform": ["Web Browser", "Mobile Web", "Desktop Web"],
+      "operatingSystem": "Any (Web Browser)",
+      "isAccessibleForFree": true,
+      "inLanguage": "en",
+      "softwareVersion": "2.1.0",
+      "license": "https://opensource.org/licenses/MIT",
+      "codeRepository": "https://github.com/avartan007/Lagoon-Frenzy-Gone-Fishing",
+      "author": {
+        "@type": "Person",
+        "name": "Avartan Athlay",
+        "url": "https://github.com/avartan007"
+      },
+      "featureList": [
+        "36-island campaign across 6 tropical acts plus Endless Sandbox mode",
+        "7 multi-stage shore factories and 5-tier Speedboat, Helicopter, Warehouse, and Feeder upgrades",
+        "100% client-side localStorage auto-save with portable Base64 save codes and JSON backup export",
+        "Zero backend, zero sign-up, zero analytics or third-party tracking",
+        "Procedural Web Audio SFX and tropical marimba BGM with optional WebGL ocean water shader"
+      ],
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
+    }
+  </script>
 </head>
 <body class="w-screen h-[100dvh] flex flex-col items-center justify-center overflow-hidden">
 
@@ -109,6 +162,12 @@
     <symbol id="ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
       <polyline points="20 6 9 17 4 12" />
     </symbol>
+    <symbol id="ico-package" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M16.5 9.4 7.55 4.24" />
+      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+      <polyline points="3.29 7 12 12 20.71 7" />
+      <line x1="12" y1="22" x2="12" y2="12" />
+    </symbol>
   </svg>
 
   <!-- MAIN APP CONTAINER -->
@@ -120,8 +179,8 @@
       <canvas id="gameCanvas" class="relative z-10 w-full h-full cursor-pointer" aria-label="Lagoon Frenzy interactive pond canvas"></canvas>
 
       <!-- FLOATING TOAST BANNER -->
-      <div id="toastBanner" role="status" aria-live="polite" class="pointer-events-none absolute top-20 left-1/2 -translate-x-1/2 z-30 transition-all duration-300 opacity-0 -translate-y-2 bg-[#2b1704]/95 border-2 border-[#ffd452] text-[#fff8cc] px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold shadow-2xl tracking-normal whitespace-nowrap max-w-[92vw] truncate">
-        Welcome to Lagoon Frenzy: Gone Fishing!
+      <div id="toastBanner" role="status" aria-live="polite" class="toast-banner pointer-events-none absolute top-20 left-1/2 -translate-x-1/2 z-30 opacity-0 -translate-y-2 bg-[#2b1704]/95 border-2 border-[#ffd452] text-[#fff8cc] px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold shadow-2xl tracking-normal whitespace-nowrap max-w-[92vw] truncate">
+        Lagoon Frenzy: Gone Fishing
       </div>
 
       <!-- TOP POND HUD -->
@@ -134,20 +193,20 @@
 
           <div class="flex flex-col gap-1 shrink-0">
             <div class="flex items-center gap-1">
-              <button id="btnPelletWell" type="button" class="glossy-green-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold flex items-center gap-1 shadow-md whitespace-nowrap" title="Scatter Fish Pellets ($5) [Space]">
+              <button id="btnPelletWell" type="button" class="hud-compact-btn glossy-green-btn px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1 shadow-md whitespace-nowrap" title="Scatter Fish Pellets ($5) [Space]">
                 <span>Feed ($5)</span>
               </button>
-              <button id="btnTriggerFrenzy" type="button" class="frenzy-btn glossy-amber-btn px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-extrabold flex items-center gap-1 shadow-md whitespace-nowrap" title="Activate 2x Golden Fever Frenzy when charged [F]">
-                <span id="frenzyFillBar" class="frenzy-fill-bar" style="width: 50%;" aria-hidden="true"></span>
+              <button id="btnTriggerFrenzy" type="button" class="hud-compact-btn frenzy-btn glossy-amber-btn px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1 shadow-md whitespace-nowrap" title="Activate 2x Golden Fever Frenzy when charged [F]">
+                <span id="frenzyFillBar" class="frenzy-fill-bar" style="transform: scaleX(0.5);" aria-hidden="true"></span>
                 <svg width="15" height="15" class="ui-icon relative z-10" aria-hidden="true"><use href="#ico-bolt" /></svg>
                 <span id="frenzyBtnLabel" class="relative z-10">Frenzy 50%</span>
               </button>
             </div>
             <div class="flex items-center gap-1">
-              <button id="btnDolphinMackerel" type="button" class="glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold flex items-center gap-1 shadow-md whitespace-nowrap" title="Toss Mackerel for Dolphins ($60) [M]">
+              <button id="btnDolphinMackerel" type="button" class="hud-compact-btn glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1 shadow-md whitespace-nowrap" title="Toss Mackerel for Dolphins ($60) [M]">
                 <span>Mackerel ($60)</span>
               </button>
-              <span id="hudComboBadge" class="hidden px-2 py-0.5 rounded-full bg-orange-600/95 border border-yellow-300 text-[10px] sm:text-xs font-extrabold text-white shadow whitespace-nowrap">
+              <span id="hudComboBadge" class="hidden px-2 py-0.5 rounded-full bg-orange-700/95 border border-yellow-300 text-xs font-semibold text-white shadow whitespace-nowrap">
                 Combo x2
               </span>
             </div>
@@ -157,39 +216,39 @@
         <!-- Top-Right: Coin Counter + Quick Controls -->
         <div class="pointer-events-auto wood-frame rounded-2xl p-1 sm:p-1.5 flex items-center gap-1 sm:gap-1.5 shadow-2xl ml-auto">
           <div class="coin-counter-box px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-xl flex items-center gap-1.5 min-w-[92px] sm:min-w-[126px] justify-between" aria-label="Current coins">
-            <div class="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-gradient-to-b from-[#fff078] via-[#f59f00] to-[#b45309] border-2 border-[#fff9bf] shadow flex items-center justify-center text-[11px] sm:text-xs font-black text-[#5c2d04]">$</div>
-            <span id="hudCoins" class="text-sm sm:text-xl font-extrabold tracking-wide text-[#ffef7a] tabular-nums drop-shadow-[0_2px_2px_rgba(0,0,0,0.9)]">250</span>
+            <div class="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-gradient-to-b from-[#fff078] via-[#f59f00] to-[#b45309] border-2 border-[#fff9bf] shadow flex items-center justify-center text-xs font-bold text-[#3a1f04]">$</div>
+            <span id="hudCoins" class="text-sm sm:text-xl font-bold tracking-wide text-[#ffef7a] tabular-nums drop-shadow-[0_2px_2px_rgba(0,0,0,0.9)]">250</span>
           </div>
 
-          <div class="relative h-9 sm:h-11 px-1.5 sm:px-2 rounded-xl border-2 border-[#5a330a] bg-cover bg-center flex items-center gap-1 sm:gap-1.5 overflow-hidden" style="background-image: linear-gradient(90deg, rgba(4,34,66,0.35) 0%, rgba(4,34,66,0.65) 100%), url('assets/hud_vista.jpg');">
-            <button id="btnSpeedToggle" type="button" class="glossy-amber-btn px-2 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Cycle Simulation Speed (1x / 1.5x / 2x)" aria-label="Cycle game speed">
+          <div class="relative h-9 sm:h-11 px-1.5 sm:px-2 rounded-xl border-2 border-[#5a330a] bg-cover bg-center flex items-center gap-1 sm:gap-1.5 overflow-hidden" style="background-image: linear-gradient(90deg, rgba(4,34,66,0.4) 0%, rgba(4,34,66,0.7) 100%), url('assets/hud_vista.webp');">
+            <button id="btnSpeedToggle" type="button" class="hud-compact-btn glossy-amber-btn px-2 py-1 rounded-lg text-xs font-semibold flex items-center gap-1" title="Cycle Simulation Speed (1x / 1.5x / 2x)" aria-label="Cycle game speed">
               <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-fast" /></svg>
               <span id="speedLabel">1x</span>
             </button>
-            <button id="btnAudioToggle" type="button" aria-pressed="false" class="hud-icon-btn glossy-blue-btn w-8 h-8 rounded-lg text-xs font-bold flex items-center justify-center" title="Mute or Unmute Audio" aria-label="Toggle audio">
+            <button id="btnAudioToggle" type="button" aria-pressed="false" class="hud-icon-btn glossy-blue-btn w-8 h-8 rounded-lg text-xs font-semibold flex items-center justify-center" title="Mute or Unmute Audio" aria-label="Toggle audio">
               <svg id="audioToggleIcon" width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-volume" /></svg>
             </button>
-            <button id="btnAmbienceToggle" type="button" class="glossy-amber-btn px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Cycle Lagoon Lighting (Day / Sunset / Night)" aria-label="Cycle lagoon time of day">
+            <button id="btnAmbienceToggle" type="button" class="hud-compact-btn glossy-amber-btn px-1.5 sm:px-2 py-1 rounded-lg text-xs font-semibold flex items-center gap-1" title="Cycle Lagoon Lighting (Day / Sunset / Night)" aria-label="Cycle lagoon time of day">
               <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-sun" /></svg>
               <span id="ambienceLabel">Day</span>
             </button>
-            <button id="btnQuickSavePond" type="button" class="glossy-green-btn px-2 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Save Checkpoint & Open Save Manager [S]" aria-label="Save game">
+            <button id="btnQuickSavePond" type="button" class="hud-compact-btn glossy-green-btn px-2 py-1 rounded-lg text-xs font-semibold flex items-center gap-1" title="Save Checkpoint & Open Save Manager [S]" aria-label="Save game">
               <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-save" /></svg>
               <span class="hidden sm:inline">Save</span>
             </button>
-            <button id="btnHudUpgrades" type="button" class="glossy-green-btn px-2 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Open Harbor Equipment Upgrades" aria-label="Open upgrades">
+            <button id="btnHudUpgrades" type="button" class="hud-compact-btn glossy-green-btn px-2 py-1 rounded-lg text-xs font-semibold flex items-center gap-1" title="Open Harbor Equipment Upgrades" aria-label="Open upgrades">
               <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-wrench" /></svg>
               <span class="hidden md:inline">Upgrades</span>
             </button>
-            <button id="btnOpenGuide" type="button" class="glossy-blue-btn px-2 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Aquatic Almanac, Factory Recipes & Hotkeys" aria-label="Open guide">
+            <button id="btnOpenGuide" type="button" class="hud-compact-btn glossy-blue-btn px-2 py-1 rounded-lg text-xs font-semibold flex items-center gap-1" title="Aquatic Almanac, Factory Recipes & Hotkeys" aria-label="Open guide">
               <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-book" /></svg>
               <span class="hidden md:inline">Guide</span>
             </button>
-            <button id="btnBackToMap" type="button" class="glossy-amber-btn px-2 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Auto-Save & Return to Island Career Map" aria-label="Return to career map">
+            <button id="btnBackToMap" type="button" class="hud-compact-btn glossy-amber-btn px-2 py-1 rounded-lg text-xs font-semibold flex items-center gap-1" title="Auto-Save & Return to Island Career Map" aria-label="Return to career map">
               <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-map" /></svg>
               <span class="hidden sm:inline">Map</span>
             </button>
-            <button id="btnFullscreenToggle" type="button" class="hud-icon-btn glossy-blue-btn w-8 h-8 rounded-lg text-xs font-extrabold flex items-center justify-center" title="Toggle Fullscreen Mode" aria-label="Toggle fullscreen">
+            <button id="btnFullscreenToggle" type="button" class="hud-icon-btn glossy-blue-btn w-8 h-8 rounded-lg text-xs font-semibold flex items-center justify-center" title="Toggle Fullscreen Mode" aria-label="Toggle fullscreen">
               <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-expand" /></svg>
             </button>
           </div>
@@ -201,20 +260,20 @@
 
         <!-- Bottom-Left: Menu, Pause, Restart & Auto-Save Status -->
         <div class="pointer-events-auto wood-corner-arch rounded-tr-3xl rounded-tl-xl rounded-bl-xl px-2.5 sm:px-3 py-2 flex flex-col items-center gap-1 min-w-[96px] sm:min-w-[116px]">
-          <button id="btnPondMenu" type="button" class="glossy-blue-btn w-full px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1">
+          <button id="btnPondMenu" type="button" class="hud-compact-btn glossy-blue-btn w-full px-3 py-1 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-1">
             <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-menu" /></svg>
             <span>Menu</span>
           </button>
           <div class="flex items-center gap-1 w-full">
-            <button id="btnPauseGame" type="button" aria-pressed="false" class="flex-1 px-2 py-0.5 rounded-full bg-[#4a2805] border border-[#c88736] text-[10px] sm:text-[11px] font-bold text-[#ffebb3] hover:brightness-110 flex items-center justify-center gap-1" title="Pause or Resume [P]">
+            <button id="btnPauseGame" type="button" aria-pressed="false" class="hud-compact-btn flex-1 px-2 py-0.5 rounded-full bg-[#4a2805] border border-[#c88736] text-xs font-semibold text-[#fff9eb] flex items-center justify-center gap-1" title="Pause or Resume [P]">
               <svg id="pauseBtnIcon" width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-pause" /></svg>
               <span id="pauseBtnText">Pause</span>
             </button>
-            <button id="btnRestartLevel" type="button" class="hud-icon-btn px-2 py-0.5 rounded-full bg-[#4a2805] border border-[#c88736] text-[#ffebb3] hover:brightness-110 flex items-center justify-center" title="Restart Island [R]" aria-label="Restart island">
+            <button id="btnRestartLevel" type="button" class="hud-icon-btn px-2 py-0.5 rounded-full bg-[#4a2805] border border-[#c88736] text-[#fff9eb] flex items-center justify-center" title="Restart Island [R]" aria-label="Restart island">
               <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-rotate" /></svg>
             </button>
           </div>
-          <span id="hudAutoSaveBadge" class="text-[9px] sm:text-[10px] font-extrabold text-[#bbf7d0] tracking-tight whitespace-nowrap">
+          <span id="hudAutoSaveBadge" class="text-xs font-semibold text-[#bbf7d0] tracking-tight whitespace-nowrap">
             Auto-Saved
           </span>
         </div>
@@ -224,64 +283,64 @@
 
           <!-- 1. Speedboat -->
           <div class="flex flex-col items-center gap-0.5 sm:gap-1 shrink-0">
-            <div id="boatDockWidget" role="button" tabindex="0" class="flex flex-col items-center group cursor-pointer" title="Sell Warehouse Goods or Upgrade Speedboat [B]" aria-label="Open Speedboat Market">
-              <div class="relative w-16 h-11 sm:w-24 sm:h-14 flex items-center justify-center">
-                <img id="imgHudBoat" src="assets/spr_boat.png" alt="Speedboat" class="w-full h-full object-contain drop-shadow-[0_4px_6px_rgba(0,0,0,0.7)]" />
-                <span id="boatLevelBadge" class="absolute -top-1 left-0 px-1.5 py-0.5 rounded-full bg-[#0284c7] border border-[#fde047] text-[9px] sm:text-[10px] font-extrabold text-[#fff8dc] shadow">Lv.1</span>
-                <span id="boatSailBadge" class="hidden absolute -top-1 right-0 px-1.5 py-0.5 rounded-full bg-emerald-600 border border-yellow-300 text-[9px] sm:text-[10px] font-extrabold text-white shadow">Sailing</span>
-              </div>
-              <div id="boatProgressWrap" class="hidden w-20 sm:w-24 h-1.5 rounded-full bg-[#041e3a] border border-[#38bdf8] overflow-hidden mb-0.5">
-                <div id="boatProgressBar" class="h-full bg-gradient-to-r from-[#fde047] to-[#22c55e] transition-all duration-100" style="width: 0%;"></div>
-              </div>
-              <span id="btnBoatMarket" class="glossy-blue-btn -mt-1 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-extrabold flex items-center gap-1 shadow-lg whitespace-nowrap">
-                <span id="boatStatusText">Boat: Ready (Sell)</span>
+            <button id="boatDockWidget" type="button" class="dock-trigger flex flex-col items-center group cursor-pointer" title="Sell Warehouse Goods or Upgrade Speedboat [B]" aria-label="Open Speedboat Market">
+              <span class="relative w-16 h-11 sm:w-24 sm:h-14 flex items-center justify-center">
+                <img id="imgHudBoat" src="assets/spr_boat.webp" alt="Speedboat" loading="lazy" decoding="async" class="w-full h-full object-contain drop-shadow-[0_4px_6px_rgba(0,0,0,0.7)]" />
+                <span id="boatLevelBadge" class="absolute -top-1 left-0 px-1.5 py-0.5 rounded-full bg-[#0369a1] border border-[#fde047] text-xs font-semibold text-[#fff9eb] shadow">Lv.1</span>
+                <span id="boatSailBadge" class="hidden absolute -top-1 right-0 px-1.5 py-0.5 rounded-full bg-emerald-700 border border-yellow-300 text-xs font-semibold text-white shadow">Sailing</span>
               </span>
-            </div>
-            <button id="btnQuickUpgBoat" type="button" class="glossy-amber-btn px-2 sm:px-2.5 py-0.5 rounded-full text-[9px] sm:text-[11px] font-extrabold shadow whitespace-nowrap" title="Upgrade Speedboat Speed & Market VIP Bonus">
+              <span id="boatProgressWrap" class="hidden w-20 sm:w-24 h-1.5 rounded-full bg-[#041e3a] border border-[#38bdf8] overflow-hidden mb-0.5">
+                <span id="boatProgressBar" class="progress-fill block h-full bg-gradient-to-r from-[#fde047] to-[#22c55e]" style="transform: scaleX(0);"></span>
+              </span>
+              <span id="btnBoatMarket" class="glossy-blue-btn -mt-1 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-xs font-semibold flex items-center gap-1 shadow-lg whitespace-nowrap">
+                <span id="boatStatusText">Boat: Ready</span>
+              </span>
+            </button>
+            <button id="btnQuickUpgBoat" type="button" class="hud-compact-btn glossy-amber-btn px-2 sm:px-2.5 py-0.5 rounded-full text-xs font-semibold shadow whitespace-nowrap" title="Upgrade Speedboat Speed & Market VIP Bonus">
               Boat Lv.2 ($250)
             </button>
           </div>
 
           <!-- 2. Pier Warehouse Shed -->
           <div class="flex flex-col items-center gap-0.5 sm:gap-1 shrink-0">
-            <div id="warehouseBar" role="button" tabindex="0" class="flex flex-col items-center cursor-pointer group" title="View & Sell Stored Warehouse Cargo" aria-label="Open Pier Warehouse Cargo">
-              <div class="relative w-36 sm:w-56 h-[68px] sm:h-[88px] rounded-t-2xl rounded-b-lg bg-gradient-to-b from-[#7a4b1a]/95 to-[#492a0a]/95 border-2 border-[#c88736] shadow-2xl flex flex-col justify-between p-1 sm:p-1.5 overflow-hidden">
-                <div class="flex items-center justify-between px-1.5 sm:px-2 py-0.5 rounded bg-[#a86c29] border border-[#f3dfb1]/50 text-[10px] sm:text-[11px] font-extrabold text-[#fff8dc]">
+            <button id="warehouseBar" type="button" class="dock-trigger flex flex-col items-center cursor-pointer group" title="View & Sell Stored Warehouse Cargo" aria-label="Open Pier Warehouse Cargo">
+              <span class="relative w-36 sm:w-56 h-[68px] sm:h-[88px] rounded-t-2xl rounded-b-lg bg-gradient-to-b from-[#7a4b1a]/95 to-[#492a0a]/95 border-2 border-[#c88736] shadow-2xl flex flex-col justify-between p-1 sm:p-1.5 overflow-hidden">
+                <span class="flex items-center justify-between px-1.5 sm:px-2 py-0.5 rounded bg-[#78440e] border border-[#f3dfb1]/50 text-xs font-semibold text-[#fff9eb]">
                   <span class="flex items-center gap-1">
-                    <img src="assets/spr_warehouse.png" alt="" aria-hidden="true" class="w-3.5 h-3.5 sm:w-4 sm:h-4 object-contain" />
+                    <img src="assets/spr_warehouse.webp" alt="" aria-hidden="true" loading="lazy" decoding="async" class="w-3.5 h-3.5 sm:w-4 sm:h-4 object-contain" />
                     <span id="warehouseTitleLabel">Pier Shed Lv.1</span>
                   </span>
                   <span id="warehouseCount" class="text-[#ffef7a] tabular-nums">0/15</span>
-                </div>
-                <div id="warehouseItemsList" class="flex items-center gap-1 overflow-x-auto py-0.5 px-1 min-h-[24px] sm:min-h-[28px]">
-                  <span class="text-[#e6c88a] text-[10px] sm:text-xs font-semibold italic mx-auto">Empty Shed — Collect Drops!</span>
-                </div>
-                <div class="w-full h-2 sm:h-2.5 rounded-full bg-[#241302] border border-[#8c5d25] overflow-hidden p-0.5">
-                  <div id="warehouseCapFill" class="h-full rounded-full bg-gradient-to-r from-[#4ade80] to-[#16a34a] transition-all duration-200" style="width: 0%;"></div>
-                </div>
-              </div>
-            </div>
-            <button id="btnQuickUpgWarehouse" type="button" class="glossy-amber-btn px-2 sm:px-2.5 py-0.5 rounded-full text-[9px] sm:text-[11px] font-extrabold shadow whitespace-nowrap" title="Upgrade Pier Warehouse Storage Slots">
+                </span>
+                <span id="warehouseItemsList" class="flex items-center gap-1 overflow-x-auto py-0.5 px-1 min-h-[24px] sm:min-h-[28px]">
+                  <span class="text-[#fff9eb] text-xs font-medium mx-auto">Empty shed — collect drops</span>
+                </span>
+                <span class="w-full h-2 sm:h-2.5 rounded-full bg-[#241302] border border-[#8c5d25] overflow-hidden p-0.5">
+                  <span id="warehouseCapFill" class="progress-fill block h-full rounded-full bg-gradient-to-r from-[#4ade80] to-[#16a34a]" style="transform: scaleX(0);"></span>
+                </span>
+              </span>
+            </button>
+            <button id="btnQuickUpgWarehouse" type="button" class="hud-compact-btn glossy-amber-btn px-2 sm:px-2.5 py-0.5 rounded-full text-xs font-semibold shadow whitespace-nowrap" title="Upgrade Pier Warehouse Storage Slots">
               Shed Lv.2 ($200)
             </button>
           </div>
 
           <!-- 3. Supply Helicopter -->
           <div class="flex flex-col items-center gap-0.5 sm:gap-1 shrink-0">
-            <div id="heliDockWidget" role="button" tabindex="0" class="flex flex-col items-center group cursor-pointer" title="Import Butter, Jars, Gold & Sushi Rice or Upgrade Helicopter [H]" aria-label="Open Helicopter Import Dock">
-              <div class="relative w-16 h-11 sm:w-24 sm:h-14 flex items-center justify-center">
-                <img id="imgHudHeli" src="assets/spr_heli.png" alt="Helicopter" class="w-full h-full object-contain drop-shadow-[0_4px_6px_rgba(0,0,0,0.7)]" />
-                <span id="heliLevelBadge" class="absolute -top-1 left-0 px-1.5 py-0.5 rounded-full bg-[#0284c7] border border-[#fde047] text-[9px] sm:text-[10px] font-extrabold text-[#fff8dc] shadow">Lv.1</span>
-                <span id="heliFlyBadge" class="hidden absolute -top-1 right-0 px-1.5 py-0.5 rounded-full bg-amber-600 border border-yellow-200 text-[9px] sm:text-[10px] font-extrabold text-white shadow">In Flight</span>
-              </div>
-              <div id="heliProgressWrap" class="hidden w-20 sm:w-24 h-1.5 rounded-full bg-[#041e3a] border border-[#fde047] overflow-hidden mb-0.5">
-                <div id="heliProgressBar" class="h-full bg-gradient-to-r from-[#38bdf8] to-[#fde047] transition-all duration-100" style="width: 0%;"></div>
-              </div>
-              <span id="btnHelicopterImport" class="glossy-blue-btn -mt-1 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-extrabold flex items-center gap-1 shadow-lg whitespace-nowrap">
+            <button id="heliDockWidget" type="button" class="dock-trigger flex flex-col items-center group cursor-pointer" title="Import Butter, Jars, Gold & Sushi Rice or Upgrade Helicopter [H]" aria-label="Open Helicopter Import Dock">
+              <span class="relative w-16 h-11 sm:w-24 sm:h-14 flex items-center justify-center">
+                <img id="imgHudHeli" src="assets/spr_heli.webp" alt="Helicopter" loading="lazy" decoding="async" class="w-full h-full object-contain drop-shadow-[0_4px_6px_rgba(0,0,0,0.7)]" />
+                <span id="heliLevelBadge" class="absolute -top-1 left-0 px-1.5 py-0.5 rounded-full bg-[#0369a1] border border-[#fde047] text-xs font-semibold text-[#fff9eb] shadow">Lv.1</span>
+                <span id="heliFlyBadge" class="hidden absolute -top-1 right-0 px-1.5 py-0.5 rounded-full bg-amber-800 border border-yellow-200 text-xs font-semibold text-white shadow">In Flight</span>
+              </span>
+              <span id="heliProgressWrap" class="hidden w-20 sm:w-24 h-1.5 rounded-full bg-[#041e3a] border border-[#fde047] overflow-hidden mb-0.5">
+                <span id="heliProgressBar" class="progress-fill block h-full bg-gradient-to-r from-[#38bdf8] to-[#fde047]" style="transform: scaleX(0);"></span>
+              </span>
+              <span id="btnHelicopterImport" class="glossy-blue-btn -mt-1 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-xs font-semibold flex items-center gap-1 shadow-lg whitespace-nowrap">
                 <span id="heliStatusText">Helicopter: Import</span>
               </span>
-            </div>
-            <button id="btnQuickUpgHeli" type="button" class="glossy-amber-btn px-2 sm:px-2.5 py-0.5 rounded-full text-[9px] sm:text-[11px] font-extrabold shadow whitespace-nowrap" title="Upgrade Helicopter Speed & Bulk Import Discount">
+            </button>
+            <button id="btnQuickUpgHeli" type="button" class="hud-compact-btn glossy-amber-btn px-2 sm:px-2.5 py-0.5 rounded-full text-xs font-semibold shadow whitespace-nowrap" title="Upgrade Helicopter Speed & Bulk Import Discount">
               Heli Lv.2 ($220)
             </button>
           </div>
@@ -290,7 +349,7 @@
         <!-- Bottom-Right: Level Goals, Live Timer & Medal Pace -->
         <div class="pointer-events-auto wood-corner-arch rounded-tl-3xl rounded-tr-xl rounded-br-xl p-1.5 sm:p-2 flex flex-col gap-1 sm:gap-1.5 min-w-[152px] sm:min-w-[222px] shadow-2xl">
           <div class="parchment rounded-xl px-2 sm:px-2.5 py-1 sm:py-1.5 flex flex-col gap-1">
-            <div class="text-[9px] sm:text-[10px] uppercase tracking-wider font-extrabold text-[#6e420f] border-b border-[#c9a96e] pb-0.5 flex items-center justify-between">
+            <div class="text-xs font-semibold text-[#5a340b] border-b border-[#c9a96e] pb-0.5 flex items-center justify-between">
               <span>Level Goals</span>
               <span id="hudLevelBadge" class="text-[#0369a1]">Island 1/36</span>
             </div>
@@ -301,64 +360,55 @@
           <div class="flex items-center justify-between gap-1.5 px-2 py-0.5 sm:py-1 rounded-xl bg-[#3d2105] border-2 border-[#a86c29]">
             <div class="flex items-center gap-1">
               <svg width="15" height="15" class="ui-icon text-amber-300" aria-hidden="true"><use href="#ico-clock" /></svg>
-              <span id="hudTimer" class="text-xs sm:text-base font-extrabold text-white tracking-tight tabular-nums">00:00</span>
+              <span id="hudTimer" class="text-xs sm:text-base font-bold text-white tracking-tight tabular-nums">00:00</span>
             </div>
-            <div id="hudPaceBadge" class="px-1.5 sm:px-2 py-0.5 rounded-md border border-[#fde047] text-[10px] sm:text-[11px] font-extrabold text-white flex items-center gap-1" style="background: linear-gradient(180deg, #f59f00, #b45309);" title="Current Medal Pace & Gold Target">
+            <div id="hudPaceBadge" class="px-1.5 sm:px-2 py-0.5 rounded-md border border-[#fde047] text-xs font-semibold text-white flex items-center gap-1" style="background: linear-gradient(180deg, #b45309, #92400e);" title="Current Medal Pace & Gold Target">
               <span id="hudPaceLabel">Gold</span>
-              <span id="hudGoldTarget" class="tabular-nums opacity-90">01:50</span>
+              <span id="hudGoldTarget" class="tabular-nums opacity-95">01:50</span>
             </div>
           </div>
         </div>
       </footer>
 
       <!-- TITLE MENU OVERLAY -->
-      <section id="screenTitle" aria-label="Title screen" class="absolute inset-0 z-30 flex flex-col items-center justify-between p-3 sm:p-5 bg-cover bg-center overflow-y-auto" style="background-image: linear-gradient(180deg, rgba(4,24,46,0.16) 0%, rgba(4,24,46,0.34) 45%, rgba(4,24,46,0.82) 100%), url('assets/title_bg.jpg');">
+      <section id="screenTitle" aria-label="Title screen" class="absolute inset-0 z-30 flex flex-col items-center justify-between p-3 sm:p-5 bg-cover bg-center overflow-y-auto" style="background-image: linear-gradient(180deg, rgba(4,24,46,0.2) 0%, rgba(4,24,46,0.38) 45%, rgba(4,24,46,0.84) 100%), url('assets/title_bg.webp');">
 
-        <div class="w-full flex flex-col items-center gap-1.5 shrink-0">
-          <div class="w-full flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-            <div class="px-3 py-1 rounded-full bg-[#06294d]/90 border border-[#7ce8ff]/60 text-[11px] sm:text-xs font-bold text-[#e0f2fe] shadow-lg">
-              Mobile, iPad &amp; Desktop • 100% Client-Side Save
-            </div>
-            <div class="px-3 py-1 rounded-full bg-[#06294d]/90 border border-[#7ce8ff]/60 text-[11px] sm:text-xs font-bold text-[#e0f2fe] shadow-lg">
-              36-Island Open-Source Edition (MIT)
-            </div>
-          </div>
-
-          <div class="px-6 py-2 rounded-3xl bg-[#06294d]/78 backdrop-blur-sm border-2 border-[#fde047]/80 shadow-2xl text-center">
-            <h1 class="title-logo-aqua text-2xl sm:text-4xl font-black tracking-tight leading-none">LAGOON FRENZY</h1>
-            <p class="title-logo-gold text-sm sm:text-xl font-extrabold tracking-widest uppercase mt-0.5">Gone Fishing • Aquatic Tycoon</p>
+        <div class="w-full flex flex-col items-center gap-2 pt-2 shrink-0">
+          <div class="px-6 py-2.5 rounded-3xl bg-[#06294d]/82 backdrop-blur-sm border-2 border-[#fde047]/80 shadow-2xl text-center">
+            <h1 class="title-logo-aqua text-2xl sm:text-4xl font-bold tracking-tight leading-none">LAGOON FRENZY</h1>
+            <p class="title-logo-gold text-sm sm:text-lg font-semibold tracking-wide mt-1">Gone Fishing, Aquatic Tycoon</p>
           </div>
         </div>
 
         <div class="wood-frame rounded-2xl p-3.5 sm:p-4 w-full max-w-md flex flex-col items-center gap-2.5 my-auto shadow-2xl">
-          <div class="px-5 py-1 rounded-lg bg-[#6e3f11] border-2 border-[#f3dfb1]/60 text-[#fff8dc] font-extrabold text-sm sm:text-base shadow">
-            Welcome Back, Captain!
+          <div class="px-5 py-1 rounded-lg bg-[#6e3f11] border-2 border-[#f3dfb1]/60 text-[#fff9eb] font-semibold text-sm sm:text-base shadow">
+            Captain's Log
           </div>
           <div class="parchment rounded-xl p-3 sm:p-3.5 w-full flex flex-col items-center gap-1.5 text-center">
-            <div class="text-xs uppercase tracking-wider font-extrabold text-[#7c4d15]">Active Angler Profile (Stored Locally)</div>
-            <div id="playerNameDisplay" class="text-xl sm:text-2xl font-extrabold text-[#261403]">Captain Marina's Cove</div>
+            <div class="text-xs font-semibold text-[#5a340b]">Active Angler Profile (Stored Locally)</div>
+            <div id="playerNameDisplay" class="text-xl sm:text-2xl font-bold text-[#261403]">Captain Marina's Cove</div>
             <div class="flex items-center gap-2 w-full justify-center">
-              <input id="playerNameInput" type="text" maxlength="18" placeholder="Enter angler name..." aria-label="Angler profile name" class="hidden px-3 py-1 rounded-lg border-2 border-[#8c5a20] bg-[#ffffff] text-[#261403] text-sm font-bold w-44 text-center" />
-              <button id="btnChangePlayer" type="button" class="glossy-blue-btn px-3.5 py-1 rounded-full text-xs font-extrabold">
+              <input id="playerNameInput" type="text" maxlength="18" placeholder="Enter angler name..." aria-label="Angler profile name" class="hidden px-3 py-1 rounded-lg border-2 border-[#8c5a20] bg-[#ffffff] text-[#261403] text-base font-semibold w-48 text-center" />
+              <button id="btnChangePlayer" type="button" class="hud-compact-btn glossy-blue-btn px-3.5 py-1 rounded-full text-xs font-semibold">
                 Change Player Name
               </button>
             </div>
-            <div id="titleProgressSummary" class="text-xs font-bold text-[#5a340b] mt-0.5">
+            <div id="titleProgressSummary" class="text-xs font-semibold text-[#5a340b] mt-0.5 tabular-nums">
               Stars Earned: 6 | Islands Unlocked: 1 / 36
             </div>
           </div>
 
-          <button id="btnContinueSaved" type="button" class="glossy-green-btn w-full py-2.5 px-4 rounded-full text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 shadow-xl">
+          <button id="btnContinueSaved" type="button" class="glossy-green-btn w-full py-2.5 px-4 rounded-full text-sm sm:text-base font-semibold flex items-center justify-center gap-2 shadow-xl">
             <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-play" /></svg>
             <span id="continueSavedLabel">Continue Career (Island 1 / 36)</span>
           </button>
 
           <div class="grid grid-cols-2 gap-2.5 w-full">
-            <button id="btnStartCareer" type="button" class="glossy-green-btn py-2 px-4 rounded-full text-sm sm:text-base font-extrabold flex items-center justify-center gap-1.5">
+            <button id="btnStartCareer" type="button" class="glossy-green-btn py-2 px-4 rounded-full text-sm sm:text-base font-semibold flex items-center justify-center gap-1.5">
               <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-map" /></svg>
               <span>Career Map</span>
             </button>
-            <button id="btnStartEndless" type="button" class="glossy-amber-btn py-2 px-4 rounded-full text-sm sm:text-base font-extrabold flex items-center justify-center gap-1.5">
+            <button id="btnStartEndless" type="button" class="glossy-amber-btn py-2 px-4 rounded-full text-sm sm:text-base font-semibold flex items-center justify-center gap-1.5">
               <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-bolt" /></svg>
               <span>Endless Pond</span>
             </button>
@@ -366,81 +416,89 @@
         </div>
 
         <nav aria-label="Main menu" class="grid grid-cols-2 sm:grid-cols-5 gap-2 w-full max-w-3xl mb-1 shrink-0">
-          <button id="btnMenuSaveLoad" type="button" class="glossy-amber-btn py-2 px-3 rounded-full text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5">
+          <button id="btnMenuSaveLoad" type="button" class="glossy-amber-btn py-2 px-3 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5">
             <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-save" /></svg>
             <span>Save &amp; Load</span>
           </button>
-          <button id="btnMenuOptions" type="button" class="glossy-blue-btn py-2 px-3 rounded-full text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5">
+          <button id="btnMenuOptions" type="button" class="glossy-blue-btn py-2 px-3 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5">
             <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-settings" /></svg>
             <span>Options</span>
           </button>
-          <button id="btnMenuAwards" type="button" class="glossy-blue-btn py-2 px-3 rounded-full text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5">
+          <button id="btnMenuAwards" type="button" class="glossy-blue-btn py-2 px-3 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5">
             <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-trophy" /></svg>
             <span>Awards</span>
           </button>
-          <button id="btnMenuCredits" type="button" class="glossy-blue-btn py-2 px-3 rounded-full text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5">
+          <button id="btnMenuCredits" type="button" class="glossy-blue-btn py-2 px-3 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5">
             <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-book" /></svg>
             <span>Almanac</span>
           </button>
-          <button id="btnMenuQuickPlay" type="button" class="glossy-blue-btn py-2 px-3 rounded-full text-xs sm:text-sm font-extrabold col-span-2 sm:col-span-1 flex items-center justify-center gap-1.5">
+          <button id="btnMenuQuickPlay" type="button" class="glossy-blue-btn py-2 px-3 rounded-full text-xs sm:text-sm font-semibold col-span-2 sm:col-span-1 flex items-center justify-center gap-1.5">
             <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-play" /></svg>
             <span>Quick Play</span>
           </button>
         </nav>
+
+        <div class="flex flex-wrap items-center justify-center gap-3 px-4 py-1.5 rounded-full bg-[#06294d]/90 border border-[#7ce8ff]/60 text-xs font-semibold text-[#e0f2fe] shadow-lg shrink-0">
+          <a href="/guide" class="underline text-[#fde047]">Player Guide &amp; Recipes</a>
+          <span aria-hidden="true">|</span>
+          <a href="/about" class="underline text-[#fde047]">About &amp; Q&amp;A</a>
+          <span aria-hidden="true">|</span>
+          <a href="https://github.com/avartan007/Lagoon-Frenzy-Gone-Fishing" target="_blank" rel="noopener noreferrer" class="underline text-[#fde047]">GitHub (MIT)</a>
+        </div>
       </section>
 
       <!-- CAREER ISLAND MAP OVERLAY -->
-      <section id="screenMap" aria-label="Archipelago career map" class="hidden absolute inset-0 z-30 flex flex-col justify-between p-2.5 sm:p-5 bg-cover bg-center overflow-hidden" style="background-image: linear-gradient(180deg, rgba(6,38,68,0.45) 0%, rgba(4,24,46,0.84) 100%), url('assets/map_bg.jpg');">
+      <section id="screenMap" aria-label="Archipelago career map" class="hidden absolute inset-0 z-30 flex flex-col justify-between p-2.5 sm:p-5 bg-cover bg-center overflow-hidden" style="background-image: linear-gradient(180deg, rgba(6,38,68,0.45) 0%, rgba(4,24,46,0.84) 100%), url('assets/map_bg.webp');">
         <div class="flex flex-col gap-2 wood-frame px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 sm:gap-3">
-              <img src="assets/spr_dolphin.png" alt="" aria-hidden="true" class="w-9 h-9 sm:w-10 sm:h-10 object-contain" />
+              <img src="assets/spr_dolphin.webp" alt="" aria-hidden="true" loading="lazy" decoding="async" class="w-9 h-9 sm:w-10 sm:h-10 object-contain" />
               <div>
-                <h2 class="text-base sm:text-xl font-extrabold text-[#fff3a1] leading-tight">Archipelago Career Map (36 Islands • 6 Acts)</h2>
-                <p class="text-[11px] sm:text-xs font-medium text-[#ffebb3]">Conquer 6 Tropical Acts, activate 2x Golden Fever Frenzy, and upgrade your Speedboat &amp; Helicopter.</p>
+                <h2 class="text-base sm:text-xl font-bold text-[#fff3a1] leading-tight">Archipelago Career Map (36 Islands, 6 Acts)</h2>
+                <p class="text-xs font-medium text-[#fff9eb]">Conquer 6 tropical acts, trigger 2x Golden Fever Frenzy, and upgrade your Speedboat and Helicopter.</p>
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <div class="coin-counter-box px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold flex items-center gap-1.5 text-[#ffef7a]">
+              <div class="coin-counter-box px-3 py-1 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-1.5 text-[#ffef7a]">
                 <svg width="15" height="15" class="ui-icon text-[#fde047]" aria-hidden="true"><use href="#ico-star" /></svg>
                 <span id="mapStarCount" class="tabular-nums">6</span> <span>Stars</span>
               </div>
-              <button id="btnMapContinueSaved" type="button" class="glossy-green-btn px-3 py-1.5 rounded-full text-xs sm:text-sm font-extrabold">Play Island 1</button>
-              <button id="btnMapSaveManager" type="button" class="glossy-blue-btn px-3 py-1.5 rounded-full text-xs sm:text-sm font-extrabold flex items-center gap-1">
+              <button id="btnMapContinueSaved" type="button" class="hud-compact-btn glossy-green-btn px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold">Play Island 1</button>
+              <button id="btnMapSaveManager" type="button" class="hud-compact-btn glossy-blue-btn px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-1">
                 <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-save" /></svg>
                 <span>Save &amp; Load</span>
               </button>
-              <button id="btnMapEndless" type="button" class="glossy-amber-btn px-3 py-1.5 rounded-full text-xs sm:text-sm font-extrabold">Endless Mode</button>
+              <button id="btnMapEndless" type="button" class="hud-compact-btn glossy-amber-btn px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold">Endless Mode</button>
             </div>
           </div>
 
           <div id="mapActFilterBar" class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#7a4b1a]" role="tablist" aria-label="Filter islands by act">
-            <button type="button" role="tab" aria-selected="true" data-act-filter="all" class="glossy-amber-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold">All 36 Islands</button>
-            <button type="button" role="tab" aria-selected="false" data-act-filter="1" class="glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold">Act I: Salmon Cove (1–6)</button>
-            <button type="button" role="tab" aria-selected="false" data-act-filter="2" class="glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold">Act II: Pearl Reefs (7–12)</button>
-            <button type="button" role="tab" aria-selected="false" data-act-filter="3" class="glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold">Act III: Grizzly Atolls (13–18)</button>
-            <button type="button" role="tab" aria-selected="false" data-act-filter="4" class="glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold">Act IV: Royal Masters (19–24)</button>
-            <button type="button" role="tab" aria-selected="false" data-act-filter="5" class="glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold">Act V: Sunken Atlantis (25–30)</button>
-            <button type="button" role="tab" aria-selected="false" data-act-filter="6" class="glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold">Act VI: Poseidon's Odyssey (31–36)</button>
+            <button type="button" role="tab" aria-selected="true" data-act-filter="all" class="hud-compact-btn glossy-amber-btn px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold">All 36 Islands</button>
+            <button type="button" role="tab" aria-selected="false" data-act-filter="1" class="hud-compact-btn glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold">Act I: Salmon Cove (1–6)</button>
+            <button type="button" role="tab" aria-selected="false" data-act-filter="2" class="hud-compact-btn glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold">Act II: Pearl Reefs (7–12)</button>
+            <button type="button" role="tab" aria-selected="false" data-act-filter="3" class="hud-compact-btn glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold">Act III: Grizzly Atolls (13–18)</button>
+            <button type="button" role="tab" aria-selected="false" data-act-filter="4" class="hud-compact-btn glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold">Act IV: Royal Masters (19–24)</button>
+            <button type="button" role="tab" aria-selected="false" data-act-filter="5" class="hud-compact-btn glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold">Act V: Sunken Atlantis (25–30)</button>
+            <button type="button" role="tab" aria-selected="false" data-act-filter="6" class="hud-compact-btn glossy-blue-btn px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold">Act VI: Poseidon's Odyssey (31–36)</button>
           </div>
         </div>
 
-        <div id="mapNodesContainer" class="my-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 sm:gap-2.5 max-h-[60%] overflow-y-auto p-1.5">
+        <div id="mapNodesContainer" class="my-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 sm:gap-2.5 max-h-[60%] overflow-y-auto p-2">
         </div>
 
         <div class="flex items-center justify-between gap-2">
-          <button id="btnMapShop" type="button" class="glossy-blue-btn px-4 sm:px-6 py-2 sm:py-2.5 rounded-full text-sm sm:text-lg font-extrabold flex items-center gap-2">
+          <button id="btnMapShop" type="button" class="glossy-blue-btn px-4 sm:px-6 py-2 sm:py-2.5 rounded-full text-sm sm:text-base font-semibold flex items-center gap-2">
             <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-wrench" /></svg>
             <span>Upgrade Shop</span>
           </button>
-          <div class="hidden lg:flex items-center gap-3 bg-[#2b1704]/90 border-2 border-[#c88736] px-4 py-1.5 rounded-full text-xs font-semibold text-[#ffebb3]">
+          <div class="hidden lg:flex items-center gap-3 bg-[#2b1704]/90 border-2 border-[#c88736] px-4 py-1.5 rounded-full text-xs font-semibold text-[#fff9eb]">
             <span>Swipe to Collect Drops &amp; Cage Bears</span>
-            <span>•</span>
+            <span aria-hidden="true">|</span>
             <span>Hotkeys: 1–6, Space, B, H, F, P</span>
-            <span>•</span>
-            <span>100% Client-Side Save</span>
+            <span aria-hidden="true">|</span>
+            <span>Local Browser Save</span>
           </div>
-          <button id="btnMapToTitle" type="button" class="glossy-blue-btn px-4 sm:px-6 py-2 sm:py-2.5 rounded-full text-sm sm:text-lg font-extrabold flex items-center gap-1.5">
+          <button id="btnMapToTitle" type="button" class="glossy-blue-btn px-4 sm:px-6 py-2 sm:py-2.5 rounded-full text-sm sm:text-base font-semibold flex items-center gap-1.5">
             <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-home" /></svg>
             <span>Main Menu</span>
           </button>
@@ -448,11 +506,11 @@
       </section>
 
       <!-- ACCESSIBLE MODAL OVERLAY -->
-      <div id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle" class="hidden absolute inset-0 z-40 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-2.5 sm:p-6">
+      <div id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle" class="hidden absolute inset-0 z-40 flex items-center justify-center p-2.5 sm:p-6">
         <div class="wood-frame rounded-2xl w-full max-w-2xl max-h-[92%] flex flex-col overflow-hidden">
           <div class="flex items-center justify-between px-4 py-2.5 sm:py-3 bg-[#5c340b] border-b-2 border-[#3a1f04]">
-            <h3 id="modalTitle" class="text-base sm:text-xl font-extrabold text-[#fff3a1]">Modal Title</h3>
-            <button id="btnCloseModal" type="button" class="glossy-blue-btn px-3 py-1 rounded-lg text-xs sm:text-sm font-extrabold flex items-center gap-1" aria-label="Close modal">
+            <h3 id="modalTitle" class="text-base sm:text-xl font-bold text-[#fff3a1]">Modal Title</h3>
+            <button id="btnCloseModal" type="button" class="hud-compact-btn glossy-blue-btn px-3 py-1 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1" aria-label="Close modal">
               <svg width="15" height="15" class="ui-icon" aria-hidden="true"><use href="#ico-close" /></svg>
               <span>Close</span>
             </button>
@@ -463,15 +521,22 @@
       </div>
 
     </div>
+    <noscript>
+      <div class="p-6 text-center bg-[#06294d] text-[#fff9eb]">
+        <h2 class="text-xl font-bold">Lagoon Frenzy: Gone Fishing</h2>
+        <p class="mt-2 text-sm">Lagoon Frenzy: Gone Fishing is a free, open-source (MIT) HTML5 Canvas and Web Audio aquatic time-management tycoon game featuring 36 islands across 6 acts, 7 shore factories, 5-tier fleet upgrades, and zero-database offline browser saves. Enable JavaScript to play, or view the source code on <a href="https://github.com/avartan007/Lagoon-Frenzy-Gone-Fishing" class="underline text-[#fde047]">GitHub</a>.</p>
+      </div>
+    </noscript>
   </main>
 
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js" integrity="sha512-vnmn/Qqn6aG0POAc9mIGzjq0IybrvxJXYDafNvp9JSnDGxeF3pbkSqLvf+YGd5ku63pT7sa/jxHn7/d0mU8+tA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <!-- Three.js 0.160.0 is lazy-loaded on pond entry in src/game.js with SHA-512 SRI -->
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" integrity="sha512-7eHRwcbYkK4d9g/6tD/mhkf++eoTHwpNM9woBxtPUBWm67zeAfFC+HrdoE2GanKeocly/VxeLvIqwvCdk7qScg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script defer src="src/data.js"></script>
   <script defer src="src/save-sanitizer.js"></script>
   <script defer src="src/audio.js"></script>
   <script defer src="src/webgl-backdrop.js"></script>
   <script defer src="src/renderer.js"></script>
+  <script defer src="src/modals.js"></script>
   <script defer src="src/game.js"></script>
 </body>
 </html>

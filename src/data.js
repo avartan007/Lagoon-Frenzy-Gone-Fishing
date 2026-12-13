@@ -3,19 +3,19 @@
   'use strict';
 
   const SPRITE_URLS = {
-    pond_bg: 'assets/pond_bg.jpg',
-    salmon: 'assets/spr_salmon.png',
-    sturgeon: 'assets/spr_sturgeon.png',
-    shellfish: 'assets/spr_shellfish.png',
-    shark: 'assets/spr_shark.png',
-    seahorse: 'assets/spr_seahorse.png',
-    dolphin: 'assets/spr_dolphin.png',
-    bear_swim: 'assets/spr_bear_swim.png',
-    bear_caged: 'assets/spr_bear_caged.png',
-    boat: 'assets/spr_boat.png',
-    heli: 'assets/spr_heli.png',
-    warehouse: 'assets/spr_warehouse.png',
-    factory: 'assets/spr_factory.png'
+    pond_bg: 'assets/pond_bg.webp',
+    salmon: 'assets/spr_salmon.webp',
+    sturgeon: 'assets/spr_sturgeon.webp',
+    shellfish: 'assets/spr_shellfish.webp',
+    shark: 'assets/spr_shark.webp',
+    seahorse: 'assets/spr_seahorse.webp',
+    dolphin: 'assets/spr_dolphin.webp',
+    bear_swim: 'assets/spr_bear_swim.webp',
+    bear_caged: 'assets/spr_bear_caged.webp',
+    boat: 'assets/spr_boat.webp',
+    heli: 'assets/spr_heli.webp',
+    warehouse: 'assets/spr_warehouse.webp',
+    factory: 'assets/spr_factory.webp'
   };
 
   const ANIMALS_DATA = {
@@ -162,7 +162,7 @@
     museum_ticket: { id: 'museum_ticket', name: 'Relic & Ticket', emoji: '🎟️', color: '#ca8a04', rim: '#fef08a', price: 3600, size: 1 }
   };
 
-  // 7 Bank Building Pads aligned with the 7 sandy stone-ringed pads in pond_bg.jpg
+  // 7 Bank Building Pads aligned with the 7 sandy stone-ringed pads in pond_bg.webp
   const BUILDINGS_CONFIG = [
     {
       slotIndex: 0,

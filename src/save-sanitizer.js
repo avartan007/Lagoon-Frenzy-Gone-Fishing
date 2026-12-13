@@ -45,18 +45,22 @@
     const clean = rawStr.trim();
     if (!clean || clean.length > MAX_SAVE_STRING_LENGTH) return null;
 
-    let jsonText = clean;
-    if (!clean.startsWith('{')) {
-      const binary = atob(clean);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) {
-        bytes[i] = binary.charCodeAt(i);
+    try {
+      let jsonText = clean;
+      if (!clean.startsWith('{')) {
+        const binary = atob(clean);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        jsonText = new TextDecoder().decode(bytes);
       }
-      jsonText = new TextDecoder().decode(bytes);
-    }
 
-    const parsed = JSON.parse(jsonText);
-    return isPlainObject(parsed) ? parsed : null;
+      const parsed = JSON.parse(jsonText);
+      return isPlainObject(parsed) ? parsed : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   function sanitizeProfile(raw, data) {
@@ -277,6 +281,7 @@
   }
 
   const exportsObj = {
+    MAX_SAVE_STRING_LENGTH,
     escapeHtml,
     encodeSaveBundle,
     decodeSaveBundle,

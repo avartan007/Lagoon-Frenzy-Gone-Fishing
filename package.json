@@ -12,9 +12,9 @@
     "url": "https://github.com/avartan007/Lagoon-Frenzy-Gone-Fishing.git"
   },
   "scripts": {
-    "start": "npx serve .",
-    "dev": "npx serve .",
-    "test": "node --check src/data.js && node --check src/save-sanitizer.js && node --check src/audio.js && node --check src/webgl-backdrop.js && node --check src/renderer.js && node --check src/game.js && node tests/smoke.mjs"
+    "start": "node scripts/dev-server.mjs",
+    "dev": "node scripts/dev-server.mjs",
+    "test": "node --check scripts/dev-server.mjs && node --check src/data.js && node --check src/save-sanitizer.js && node --check src/audio.js && node --check src/webgl-backdrop.js && node --check src/renderer.js && node --check src/modals.js && node --check src/game.js && node tests/smoke.mjs"
   },
   "keywords": [
     "html5-game",
