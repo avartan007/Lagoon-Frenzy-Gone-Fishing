@@ -423,12 +423,21 @@ test('companion SEO/GEO static pages (guide.html, about.html) and victory summar
     assert.deepEqual([...new Set(missingClasses)], [], `${page} uses uncompiled utility classes missing from src/tailwind.css: ${[...new Set(missingClasses)].join(', ')}`);
   }
 
-  // 3. index.html links and dev-server.mjs must support clean URLs (/guide, /about)
+  // 3. index.html links and dev-server.mjs must support clean URLs (/guide, /about) and 404.html
   assert.ok(html.includes('href="/guide"') && html.includes('href="/about"'), 'index.html must link to clean URLs /guide and /about matching vercel.json cleanUrls');
   assert.ok(combinedCss.includes('.underline'), 'src/tailwind.css missing .underline utility used in index.html');
   const devServerSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'dev-server.mjs'), 'utf8');
   assert.ok(devServerSrc.includes(".html'") || devServerSrc.includes('.html`'), 'dev-server.mjs must resolve clean URLs (e.g. /guide -> guide.html)');
+  assert.ok(devServerSrc.includes('404.html'), 'dev-server.mjs must serve themed 404.html on missing routes');
   assert.ok(modalsSrc.includes('btnWinCopySummary'), 'Missing Copy Run Summary button in src/modals.js');
+
+  // 4. Custom 404.html and about.html non-affiliation notice invariants
+  const notFoundHtml = fs.readFileSync(path.join(ROOT, '404.html'), 'utf8');
+  assert.ok(/<html[^>]*class="[^"]*\bdoc-page\b/.test(notFoundHtml), '404.html must include class="doc-page"');
+  assert.ok(notFoundHtml.includes('href="/"'), '404.html must link back to /');
+  assert.ok(!/google-analytics|googletagmanager|gtag|plausible|umami/i.test(notFoundHtml), 'Unexpected analytics in 404.html');
+  const aboutHtml = fs.readFileSync(path.join(ROOT, 'about.html'), 'utf8');
+  assert.ok(aboutHtml.includes('not affiliated with') && aboutHtml.includes('provided as-is'), 'about.html must include non-affiliation and as-is notice');
 });
 
 console.log(`\nSmoke suite finished: ${passed} checks passed.`);

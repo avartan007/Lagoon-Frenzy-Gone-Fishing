@@ -57,10 +57,29 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  fs.realpath(filePath, (realErr, realPath) => {
-    if (realErr) {
+  const sendNotFound = () => {
+    const notFoundPath = path.join(ROOT_REAL, '404.html');
+    fs.readFile(notFoundPath, (nfErr, buf) => {
+      if (!nfErr && buf) {
+        res.writeHead(404, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'X-Content-Type-Options': 'nosniff',
+          'X-Frame-Options': 'DENY',
+          'Referrer-Policy': 'strict-origin-when-cross-origin',
+          'Cross-Origin-Opener-Policy': 'same-origin',
+          'Cache-Control': 'no-store',
+        });
+        res.end(req.method === 'HEAD' ? undefined : buf);
+        return;
+      }
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('Not Found');
+    });
+  };
+
+  fs.realpath(filePath, (realErr, realPath) => {
+    if (realErr) {
+      sendNotFound();
       return;
     }
 
@@ -72,8 +91,7 @@ const server = http.createServer((req, res) => {
 
     fs.stat(realPath, (err, stats) => {
       if (err || !stats.isFile()) {
-        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-        res.end('Not Found');
+        sendNotFound();
         return;
       }
 

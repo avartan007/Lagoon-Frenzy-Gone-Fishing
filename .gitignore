@@ -6,6 +6,7 @@
 
 # Dependencies & local tooling
 node_modules/
+dist/
 .vercel/
 .cache/
 
